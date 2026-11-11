@@ -1,0 +1,41 @@
+[project]
+name = "llm-wiki-toolbox"
+version = "0.2.0"
+description = "Tooling for LLM-maintained markdown wiki vaults: typed frontmatter, query traces, source prep, and the `llm-wiki` CLI."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.13,<3",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+docling = ["docling>=2.104.0"]
+caption = ["anthropic>=0.112.0"]
+all = ["llm-wiki-toolbox[docling,caption]"]
+
+[project.scripts]
+llm-wiki = "llm_wiki_toolbox.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# Bundled skills and vault templates (Phase 2/3) ship as package data.
+llm_wiki_toolbox = ["**/*.md", "**/*.toml", "**/*.json", "**/*.txt", "**/*.py.tmpl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

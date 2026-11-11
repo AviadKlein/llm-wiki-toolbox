@@ -1,0 +1,46 @@
+"""``llm-wiki`` entry point.
+
+Command groups are registered lazily: ``llm-wiki trace hook`` runs on every agent tool call,
+so only the group being invoked is imported. ``--help`` and unknown commands import them all.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import sys
+from typing import Optional, Sequence
+
+from llm_wiki_toolbox import __version__
+
+# group name → module exposing ``register(groups)``
+GROUPS: dict[str, str] = {
+    "fm": "llm_wiki_toolbox.frontmatter.cli",
+    "trace": "llm_wiki_toolbox.trace.cli",
+    "prep": "llm_wiki_toolbox.prep.cli",
+    "assets": "llm_wiki_toolbox.assets",
+    "images": "llm_wiki_toolbox.images",
+    "gmail": "llm_wiki_toolbox.gmail.cli",
+}
+
+
+def build_parser(only: Optional[str] = None) -> argparse.ArgumentParser:
+    """Build the top-level parser; with ``only``, register just that group."""
+    parser = argparse.ArgumentParser(prog="llm-wiki", description="Tooling for LLM-maintained wiki vaults.")
+    parser.add_argument("--version", action="version", version=f"llm-wiki-toolbox {__version__}")
+    groups = parser.add_subparsers(dest="group", required=True)
+    for name, module in GROUPS.items():
+        if only is None or name == only:
+            importlib.import_module(module).register(groups)
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Run the CLI; returns the process exit code."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    only = argv[0] if argv and argv[0] in GROUPS else None
+    args = build_parser(only).parse_args(argv)
+    return args.handler(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
