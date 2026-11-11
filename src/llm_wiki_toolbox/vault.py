@@ -147,6 +147,8 @@ class Vault:
                         f"{kinds_path}: {kind.__name__}.{field_name} references undeclared kind(s) {unknown}; declared: {names}"
                     )
             self._check_parent(kind, kinds_path)
+            if unknown := [name for name in kind.info.index_fields if name not in kind.model_fields]:
+                raise VaultError(f"{kinds_path}: {kind.__name__}.info.index_fields names unknown field(s) {unknown}")
 
     def _check_parent(self, kind: type[BaseFrontmatter], kinds_path: Path) -> None:
         parent = kind.info.parent

@@ -48,6 +48,7 @@ class TestRender(unittest.TestCase):
             "vault: demo\n"
             "kind: task\n"
             "title: Build\n"
+            "summary: Build the thing.\n"
             "aliases: [B, Build it]\n"
             "tags: [x]\n"
             "created: 2026-01-01\n"

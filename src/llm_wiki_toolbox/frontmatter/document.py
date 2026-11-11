@@ -16,7 +16,7 @@ from llm_wiki_toolbox.frontmatter.base import BaseFrontmatter
 from llm_wiki_toolbox.fsops import write_text_atomic
 
 FRONTMATTER_BLOCK = re.compile(r"\A---[ \t]*\r?\n(?P<yaml>.*?)(?:\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.S)
-HEAD_FIELDS = ("id", "vault", "kind", "title", "aliases", "tags", "created", "updated")
+HEAD_FIELDS = ("id", "vault", "kind", "title", "summary", "aliases", "tags", "created", "updated")
 TAIL_FIELDS = ("sources", "links")
 FLOW_FIELDS = frozenset({"aliases", "tags"})
 

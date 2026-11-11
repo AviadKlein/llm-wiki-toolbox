@@ -29,6 +29,9 @@ class Parent(BaseModel):
     listed_in: Optional[str] = None
 
 
+IndexSort = Literal["title", "-title", "path", "-path", "created", "-created", "updated", "-updated"]
+
+
 class KindInfo(BaseModel):
     """Everything an agent needs to know about a kind, other than its fields.
 
@@ -46,7 +49,16 @@ class KindInfo(BaseModel):
     filename_pattern: str = DEFAULT_FILENAME_PATTERN
     body_sections: tuple[str, ...] = ()
     index_heading: str = Field(min_length=1)
-    index_line: str = "[Title](path) — one-line summary."
+    index_line: str = Field(
+        default="[Title](path) — one-line summary.",
+        description="Prose description of the index line (shown by `fm spec`); `index_fields` drives the generator.",
+    )
+    index_fields: tuple[str, ...] = Field(
+        default=(),
+        description="Fields shown before the summary on the index line, in order: `[title](path) — a; b; c. summary`. "
+        "A field that points at a page shows that page's title.",
+    )
+    index_sort: IndexSort = Field(default="title", description="Order of lines in the section; `-` reverses (e.g. `-path` = newest dated file first).")
     lint_notes: tuple[str, ...] = ()
     parent: Optional[Parent] = None
 
@@ -78,6 +90,10 @@ class BaseFrontmatter(BaseModel):
     vault: str = Field(min_length=1, description="Vault name. Tool-managed.")
     kind: str = Field(description="Page kind. Tool-managed (derived from the folder).")
     title: str = Field(min_length=1, description="Human-readable title.")
+    summary: Optional[str] = Field(
+        default=None,
+        description="One line (prose) for index.md; the kind's index_fields are shown before it automatically, so do not repeat them.",
+    )
     aliases: Strings = Field(default=(), description="Alternative names; used for fuzzy linking.")
     tags: Annotated[tuple[Tag, ...], AfterValidator(dedupe)] = Field(
         default=(), description="Free-form tags; lowercase, hyphen-separated (normalised on input)."

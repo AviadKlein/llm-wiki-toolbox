@@ -53,6 +53,7 @@ id: a000000001
 vault: demo
 kind: project
 title: Alpha
+summary: First project.
 created: 2026-01-01
 updated: 2026-01-02
 status: active
@@ -72,6 +73,7 @@ id: a000000002
 vault: demo
 kind: task
 title: Build
+summary: Build the thing.
 created: 2026-01-01
 updated: 2026-01-01
 project: pages/project/alpha.md
@@ -87,6 +89,7 @@ id: a000000003
 vault: demo
 kind: person
 title: Jane Doe
+summary: Engineer.
 created: 2026-01-01
 updated: 2026-01-01
 ---

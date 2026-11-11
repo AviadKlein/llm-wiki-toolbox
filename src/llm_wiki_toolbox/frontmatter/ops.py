@@ -161,8 +161,11 @@ def check_page(vault: Vault, relative: str, against: Optional[str] = None) -> li
         if name not in data:
             issues.append(Issue(path=relative, field=name, message="missing (tool-managed; `llm-wiki fm format` adds it)"))
             data[name] = filler()
-    _, found = validate_data(vault, relative, data)
+    model, found = validate_data(vault, relative, data)
     issues.extend(found)
+    if model is not None and not model.summary:
+        issues.append(Issue(path=relative, field="summary", severity="warning",
+                            message="missing: one line for index.md (`llm-wiki index build` shows the page without it)"))
     if against is not None and "id" in page.frontmatter:
         previous = git_frontmatter(vault, relative, against)
         if previous is not None and previous.get("id") not in (None, page.frontmatter["id"]):
