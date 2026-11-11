@@ -42,8 +42,8 @@ class Vault:
 
     @classmethod
     def from_root(cls, root: Path) -> Vault:
-        """Load the vault at ``root``; raises ``VaultError`` when ``kinds.py`` is missing or invalid."""
-        root = root.resolve()
+        """Load the vault at ``root`` (a folder or registered name); raises ``VaultError`` when ``kinds.py`` is missing or invalid."""
+        root = expand_vault_arg(root).resolve()
         kinds_path = root / KINDS_FILE
         if not kinds_path.is_file():
             raise VaultError(
@@ -172,6 +172,15 @@ class Vault:
             current = self.by_kind[current.kind].info.parent
 
 
+def expand_vault_arg(value: Path) -> Path:
+    """``--vault`` accepts a folder or a registered vault name (``llm-wiki vaults add``)."""
+    if value.exists() or len(value.parts) != 1:
+        return value
+    from llm_wiki_toolbox.config import lookup  # local: keep `trace hook` imports minimal
+
+    return lookup(str(value)) or value
+
+
 def find_root(start: Path) -> Path:
     """Walk up from ``start`` to the first folder holding ``SCHEMA.md``; no ``kinds.py`` needed.
 
@@ -186,14 +195,14 @@ def find_root(start: Path) -> Path:
 
 
 def resolve_root(vault: Optional[Path], start: Optional[Path] = None) -> Path:
-    """The vault root for a command: ``--vault``, then ``$LLM_WIKI_VAULT``, then walk up from ``start``/cwd.
+    """The vault root for a command: ``--vault`` (folder or registered name), then ``$LLM_WIKI_VAULT``, then walk up from ``start``/cwd.
 
     Raises:
         VaultError: when the chosen folder holds no ``SCHEMA.md``, or none is found walking up.
     """
     chosen = vault or (Path(os.environ[VAULT_ENV]) if os.environ.get(VAULT_ENV) else None)
     if chosen is not None:
-        root = chosen.expanduser().resolve()
+        root = expand_vault_arg(chosen.expanduser()).resolve()
         if not (root / SCHEMA_FILE).is_file():
             raise VaultError(f"{root} is not a vault (no {SCHEMA_FILE})")
         return root

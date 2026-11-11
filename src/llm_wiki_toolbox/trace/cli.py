@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 from llm_wiki_toolbox.trace import recorder
 from llm_wiki_toolbox.trace.adapters import from_claude, from_cursor
+from llm_wiki_toolbox.vault import expand_vault_arg
 from llm_wiki_toolbox.trace.locate import TRACE_FILE, vault_root_of
 from llm_wiki_toolbox.trace.models import Trace, trace_json_schema
 from llm_wiki_toolbox.trace.store import assemble, load_events, validate_vault
@@ -85,7 +86,7 @@ def _capture(harness: str, event: str, raw: str) -> None:
 
 
 def _with_vault(args: argparse.Namespace, handler: Any) -> int:
-    root = vault_root_of(args.vault if args.vault is not None else Path.cwd())
+    root = vault_root_of(expand_vault_arg(args.vault) if args.vault is not None else Path.cwd())
     if root is None:
         print(f"error: no vault (a folder with kinds.py and SCHEMA.md) at or above {args.vault or Path.cwd()}; pass --vault",
               file=sys.stderr)

@@ -21,6 +21,7 @@ GROUPS: dict[str, str] = {
     "images": "llm_wiki_toolbox.images",
     "index": "llm_wiki_toolbox.index",
     "log": "llm_wiki_toolbox.log",
+    "vaults": "llm_wiki_toolbox.vaults",
     "gmail": "llm_wiki_toolbox.gmail.cli",
 }
 
