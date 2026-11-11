@@ -20,6 +20,7 @@ GROUPS: dict[str, str] = {
     "assets": "llm_wiki_toolbox.assets",
     "images": "llm_wiki_toolbox.images",
     "index": "llm_wiki_toolbox.index",
+    "log": "llm_wiki_toolbox.log",
     "gmail": "llm_wiki_toolbox.gmail.cli",
 }
 

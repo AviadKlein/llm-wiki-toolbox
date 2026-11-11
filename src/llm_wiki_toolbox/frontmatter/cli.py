@@ -22,7 +22,7 @@ from llm_wiki_toolbox.vault import Vault, VaultError
 
 def register(groups: argparse._SubParsersAction) -> None:
     """Add the ``fm`` command group to the top-level parser."""
-    fm = groups.add_parser("fm", help="page frontmatter: kinds, spec, set, patch, check, format")
+    fm = groups.add_parser("fm", help="page frontmatter: kinds, spec, set, patch, check, format, dirs")
     commands = fm.add_subparsers(dest="command", required=True)
 
     def add(name: str, handler: Callable[[argparse.Namespace, Vault], int], help_text: str) -> argparse.ArgumentParser:
@@ -57,6 +57,9 @@ def register(groups: argparse._SubParsersAction) -> None:
     fmt.add_argument("--dry-run", action="store_true")
     schema = add("schema", _schema, "Export JSON Schema for one kind or all kinds.")
     schema.add_argument("--kind")
+    dirs = add("dirs", _dirs, "Compare page folders with kinds.py: missing kind folders, folders no kind owns, case clashes.")
+    dirs.add_argument("--create", action="store_true", help="create the missing kind folders")
+    dirs.add_argument("--json", action="store_true", help="machine-readable output")
 
 
 # ------------------------------------------------------------------------------------------------
@@ -100,6 +103,47 @@ def _relative(vault: Vault, raw: str) -> str:
 def _payload(args: argparse.Namespace) -> Any:
     text = args.payload if args.payload is not None else sys.stdin.read()
     return json.loads(text)
+
+
+def folder_report(vault: Vault) -> dict[str, list[str]]:
+    """Kind folders that don't exist, page folders no kind owns, and folders differing only by case."""
+    expected = set(vault.folders.values())
+    tops = sorted({Path(folder).parts[0] for folder in expected})
+    existing = set()
+    for top in tops:
+        base = vault.root / top
+        if base.is_dir():
+            existing.add(top)
+            existing.update(p.relative_to(vault.root).as_posix() for p in base.rglob("*")
+                            if p.is_dir() and not any(part.startswith(".") for part in p.relative_to(vault.root).parts))
+    ancestors = {"/".join(Path(folder).parts[:i]) for folder in expected for i in range(1, len(Path(folder).parts))}
+    orphans = sorted(folder for folder in existing - expected - ancestors
+                     if not any(folder.startswith(f"{owned}/") for owned in expected))
+    by_case: dict[str, list[str]] = {}
+    for folder in sorted(existing | expected):
+        by_case.setdefault(folder.casefold(), []).append(folder)
+    return {
+        "missing": sorted(expected - existing),
+        "orphaned": orphans,
+        "case_clashes": [" / ".join(group) for group in by_case.values() if len(group) > 1],
+    }
+
+
+def _dirs(args: argparse.Namespace, vault: Vault) -> int:
+    report = folder_report(vault)
+    if args.create:
+        for folder in report["missing"]:
+            (vault.root / folder).mkdir(parents=True, exist_ok=True)
+        report["created"], report["missing"] = report["missing"], []
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for label in ("created", "missing", "orphaned", "case_clashes"):
+            for item in report.get(label, []):
+                print(f"{label}: {item}")
+        if not any(report[label] for label in ("missing", "orphaned", "case_clashes")):
+            print(f"ok: {len(vault.folders)} kind folder(s) match")
+    return 1 if any(report[label] for label in ("missing", "orphaned", "case_clashes")) else 0
 
 
 def _kinds(args: argparse.Namespace, vault: Vault) -> int:
