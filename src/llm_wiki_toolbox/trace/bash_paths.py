@@ -4,6 +4,10 @@ The hook gets the command string before the shell expands it, so this re-does th
 split into simple commands, track a leading ``cd``, classify each program, expand globs. Anything it
 can't follow (variables, ``$(…)``, back-ticks, here-docs, ``xargs``, ``find -exec``) or an unknown
 program touching a vault path becomes a single fallback search holding the raw command.
+
+Windows: agents there run Git Bash but often write native paths. ``C:\\Users\\x`` (unquoted, which
+bash would mangle into ``C:Usersx``) is read as ``C:/Users/x``; Git Bash paths ``/c/Users/x`` are
+mapped to ``C:/Users/x``; search output lines starting with a drive letter keep it.
 """
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ from typing import Optional, Sequence
 from pydantic import BaseModel, ConfigDict
 
 from llm_wiki_toolbox.trace.locate import vault_root_of
+from llm_wiki_toolbox.userdirs import IS_WINDOWS
 
 READERS = frozenset({"cat", "bat", "less", "more", "nl", "head", "tail", "sed", "awk"})
 SEARCHERS = frozenset({"rg", "grep", "egrep", "fgrep", "find", "ls", "fd", "tree"})
@@ -32,6 +37,9 @@ VALUE_OPTIONS = {
     "bat": frozenset({"-l", "--language", "-r", "--line-range", "--style", "--theme"}),
 }
 UNFOLLOWABLE = re.compile(r"\$|`|<<|<\(")
+WINDOWS_PATH = re.compile(r"(?<![\w/])[A-Za-z]:\\[^\s'\";&|<>]*")
+MSYS_PATH = re.compile(r"^/([A-Za-z])(/.*)?$")
+DRIVE_PREFIX = re.compile(r"^[A-Za-z]:[\\/]")
 MAX_HITS = 200
 
 
@@ -72,6 +80,7 @@ def parse_command(command: str, cwd: Path, stdout: str = "") -> ParsedCommand:
         raise TypeError(f"expected command as str, got {type(command).__name__}")
     if UNFOLLOWABLE.search(command) or re.search(r"\bxargs\b|-exec\b|-execdir\b", command):
         return _fallback(command, cwd)
+    command = normalize_windows_paths(command)
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
         lexer.whitespace_split = True
@@ -110,8 +119,27 @@ def parse_command(command: str, cwd: Path, stdout: str = "") -> ParsedCommand:
 # --------------------------------------------------------------------------------------------
 
 
+def normalize_windows_paths(command: str) -> str:
+    """Rewrite unquoted ``C:\\a\\b`` paths as ``C:/a/b`` so POSIX shell splitting keeps them intact."""
+    return WINDOWS_PATH.sub(lambda match: match.group(0).replace("\\", "/"), command)
+
+
+def msys_to_windows(word: str) -> str:
+    """Git Bash path ``/c/Users/x`` → ``C:/Users/x``; anything else unchanged."""
+    match = MSYS_PATH.match(word)
+    return f"{match.group(1).upper()}:{match.group(2) or '/'}" if match else word
+
+
+def hit_head(line: str) -> str:
+    """The path at the start of a search-output line (``path:line:text``), keeping a drive letter."""
+    if DRIVE_PREFIX.match(line):
+        return line[:2] + line[2:].split(":", 1)[0].strip()
+    return line.split(":", 1)[0].strip()
+
+
 def _fallback(command: str, cwd: Path) -> ParsedCommand:
     """One search holding the raw command, scoped to the first vault the command points at."""
+    command = normalize_windows_paths(command)
     candidates = [cwd, *(_resolve(word, cwd) for word in re.findall(r"[^\s'\"=]+", command) if "/" in word or "." in word)]
     scope = next((p for p in candidates if p.exists() and vault_root_of(p) is not None), None)
     return ParsedCommand(searches=() if scope is None else (ShellSearch(scope=scope, hits=(), fallback=True),))
@@ -141,7 +169,7 @@ def _strip_prefixes(words: list[str]) -> list[str]:
 
 
 def _resolve(word: str, here: Path) -> Path:
-    path = Path(word).expanduser()
+    path = Path(msys_to_windows(word) if IS_WINDOWS else word).expanduser()
     return path if path.is_absolute() else here / path
 
 
@@ -182,7 +210,7 @@ def _hits(stdout: str, here: Path) -> tuple[Path, ...]:
     """Vault files named at the start of output lines (``path:line:text``, ``path``, ``./path``)."""
     found: dict[Path, None] = {}
     for line in stdout.splitlines():
-        head = line.split(":", 1)[0].strip()
+        head = hit_head(line)
         if not head:
             continue
         path = _resolve(head, here)

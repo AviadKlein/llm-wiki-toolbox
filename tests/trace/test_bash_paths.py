@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from llm_wiki_toolbox.trace.bash_paths import parse_command
+from llm_wiki_toolbox.trace.bash_paths import hit_head, msys_to_windows, normalize_windows_paths, parse_command
 from tests.helpers import make_vault
 
 
@@ -103,3 +103,22 @@ class TestParseCommand(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWindowsPaths(unittest.TestCase):
+    def test_unquoted_backslash_paths_become_forward_slashes(self) -> None:
+        self.assertEqual(normalize_windows_paths(r"cd C:\Users\me\vault && cat raw\notes.md"),
+                         r"cd C:/Users/me/vault && cat raw\notes.md")
+        self.assertEqual(normalize_windows_paths(r'head -3 D:\w\a.md; cat "E:\x y\b.md"'),
+                         r'head -3 D:/w/a.md; cat "E:/x y\b.md"')
+        self.assertEqual(normalize_windows_paths("cat a:b pages/x.md"), "cat a:b pages/x.md")
+
+    def test_git_bash_drive_paths(self) -> None:
+        self.assertEqual(msys_to_windows("/c/Users/me/vault"), "C:/Users/me/vault")
+        self.assertEqual(msys_to_windows("/d"), "D:/")
+        self.assertEqual(msys_to_windows("/usr/bin"), "/usr/bin")
+
+    def test_search_output_keeps_the_drive_letter(self) -> None:
+        self.assertEqual(hit_head("C:/Users/me/vault/pages/x.md:3:text"), "C:/Users/me/vault/pages/x.md")
+        self.assertEqual(hit_head(r"C:\v\pages\x.md:3:text"), r"C:\v\pages\x.md")
+        self.assertEqual(hit_head("pages/x.md:3:text"), "pages/x.md")
