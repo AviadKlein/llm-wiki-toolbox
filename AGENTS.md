@@ -67,7 +67,7 @@ make install-global    # uv tool install --editable '.[all]' → llm-wiki on PAT
 
 Design rules every module follows (see README): non-destructive (trash, never overwrite without
 `--force`) and cross-platform (pathlib, POSIX paths in files, UTF-8 + `\n`, atomic writes, no
-`fcntl`/shell assumptions). CI runs the tests on Ubuntu, macOS and Windows.
+`fcntl`/shell assumptions). CI runs the tests on Linux for every push and on Windows for pull requests and release tags (macOS is tested locally).
 
 Style: the owner's Python style skills (type hints, Pydantic, errors with offending values,
 `unittest.TestCase` tests asserting exception messages).
