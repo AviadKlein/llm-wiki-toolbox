@@ -7,9 +7,9 @@ Cursor, …). A vault is a folder with `SCHEMA.md` (procedures) and `kinds.py` (
 
 ```bash
 # base: frontmatter, traces, prep images, assets, images, gmail
-uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.2.0'
+uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.2.1'
 # with document conversion (docling) and figure captioning (anthropic)
-uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.2.0'
+uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.2.1'
 ```
 
 Extras: `[docling]` for `prep convert`, `[caption]` for figure captions, `[all]` for both.
