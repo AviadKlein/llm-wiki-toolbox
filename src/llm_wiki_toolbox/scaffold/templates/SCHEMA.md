@@ -89,6 +89,14 @@ Answer a question from the vault with citations, filing a synthesis only when th
 
 Triggered when the human says "lint" or asks for a health check. Runs the checklist in section 10.
 
+### 5.4 Sync (shared vaults)
+
+When the vault has a git remote, `llm-wiki sync` pulls (rebase), merges, rebuilds `index.md`,
+checks and pushes. Merge drivers combine page frontmatter (list fields as a union, `updated` = the
+later date), `index.md`, `log.md` and `queries.jsonl` automatically; real text conflicts on a page
+are resolved with the `wiki-sync` skill, keeping both contributions and every citation. Ingests
+start with `llm-wiki sync --pull-only`; `wiki-commit` ends with `llm-wiki sync`.
+
 Skills are installed (and kept current) by the toolbox: `llm-wiki skills install` puts them in
 `.claude/skills/` and `.cursor/skills/`; `llm-wiki skills status` shows whether they are up to date.
 

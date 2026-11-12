@@ -30,6 +30,9 @@ GROUPS: dict[str, str] = {
     "setup": "llm_wiki_toolbox.lifecycle",
     "doctor": "llm_wiki_toolbox.lifecycle",
     "upgrade": "llm_wiki_toolbox.lifecycle",
+    "merge-driver": "llm_wiki_toolbox.merge",
+    "sync": "llm_wiki_toolbox.sync",
+    "ci": "llm_wiki_toolbox.ci",
 }
 
 

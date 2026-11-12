@@ -41,6 +41,15 @@ def _in_repo(root: Path) -> bool:
     return shutil.which("git") is not None and _git(root, "rev-parse", "--show-toplevel").returncode == 0
 
 
+def _register_drivers(root: Path, done: list[str]) -> None:
+    """Register the page/index merge drivers in this clone's .git/config."""
+    from llm_wiki_toolbox.merge import ensure_merge_drivers
+
+    top = Path(_git(root, "rev-parse", "--show-toplevel").stdout.strip())
+    if changed := ensure_merge_drivers(top):
+        done.append(f"merge drivers registered in .git/config ({', '.join(changed)})")
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9_-]+", "-", text.casefold()).strip("-") or "vault"
 
@@ -158,6 +167,8 @@ def init(args: argparse.Namespace) -> int:
                     notes.append(hook["note"])
             except HookError as error:
                 notes.append(str(error))
+            if _in_repo(root):
+                _register_drivers(root, done)
         if settings.files.lfs:
             if _git(root, "lfs", "version").returncode == 0:
                 if not dry:
@@ -167,6 +178,14 @@ def init(args: argparse.Namespace) -> int:
                 notes.append("Git LFS is not installed; [files] lfs patterns take effect once it is (`git lfs install`)")
     elif not args.no_git:
         notes.append("git not found: no repository created")
+
+    if args.ci == "github" and not dry and _in_repo(root):
+        from llm_wiki_toolbox.ci import write_workflow
+
+        workflow = write_workflow(root)
+        done.append(f"CI workflow: {workflow['action']} ({workflow['path']})")
+        if workflow.get("setup"):
+            notes.append("CI needs a deploy key and a variable — see `llm-wiki ci --help`")
 
     if not args.no_register and not dry:
         try:
@@ -252,6 +271,7 @@ def setup(args: argparse.Namespace) -> int:
             notes.append("no llm-wiki pre-commit hook in the repo; `llm-wiki upgrade` writes it (then commit it)")
         else:
             notes.append(f"git hook: {state['status']} {state.get('path', '')} — see `llm-wiki hooks status git`".strip())
+        _register_drivers(root, done)
     try:
         config.add_vault(settings.name, root)
         done.append(f"registered `{settings.name}` → {root}")
@@ -340,6 +360,11 @@ def doctor(args: argparse.Namespace) -> int:
                 add("✓" if state["status"] == "installed" else "!", "git hook", f"{state['status']} ({state['path']})")
             except HookError as error:
                 add("!", "git hook", str(error))
+            from llm_wiki_toolbox.merge import drivers_registered
+
+            top = Path(_git(root, "rev-parse", "--show-toplevel").stdout.strip())
+            add("✓" if drivers_registered(top) else "!", "merge drivers",
+                "registered" if drivers_registered(top) else "not registered in this clone — run `llm-wiki setup`")
             remote = _git(root, "remote", "get-url", "origin")
             if remote.returncode != 0:
                 add("!", "remote", "no `origin` — collaborators need one (`git remote add origin <url>`)")
@@ -418,6 +443,8 @@ def upgrade(args: argparse.Namespace) -> int:
                 notes.append(f"skill {name}: you edited it — kept (`llm-wiki skills update --force` replaces it)")
     done += [f"{name}: managed block refreshed" for name in gitfiles.apply(root, settings.files, dry)]
     if _in_repo(root):
+        if not dry:
+            _register_drivers(root, done)
         try:
             hook = change_git(root, install=True, dry_run=dry)
             if hook["action"] != "unchanged":
@@ -453,6 +480,7 @@ def register(groups: argparse._SubParsersAction) -> None:
     init_parser.add_argument("--with", dest="with_addons", action="append", default=[], metavar="ADDON", help="add-on, e.g. gmail")
     init_parser.add_argument("--remote", help="git remote URL for `origin` (new repositories only)")
     init_parser.add_argument("--lfs", action="store_true", help="store original documents (pdf, Office) with Git LFS")
+    init_parser.add_argument("--ci", choices=("github",), help="also write a CI workflow that runs `llm-wiki check`")
     init_parser.add_argument("--no-git", action="store_true", help="do not create a git repository or hook")
     init_parser.add_argument("--no-register", action="store_true", help="do not add the vault to `llm-wiki vaults`")
     init_parser.add_argument("--default", action="store_true", help="make it the default vault")

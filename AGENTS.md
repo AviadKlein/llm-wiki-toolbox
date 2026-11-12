@@ -2,7 +2,7 @@
 
 The `llm-wiki` tool for LLM-maintained wiki vaults. One module per concern. The scripts that used to
 live in a wiki repo are subcommands, and the agent skills ship as package data (`skills install`).
-Still to come (collaboration): merge drivers, `sync`, the `wiki-sync` skill, per-mailbox Gmail ledgers, `--ci github`.
+Collaboration (merge drivers, `sync`, `wiki-sync`, per-mailbox Gmail ledgers, `ci github`) is in.
 
 Skill text lives in `src/llm_wiki_toolbox/skills/bundled/<name>/`. Edit it there — never in a
 vault's installed copy — and make every command it mentions an `llm-wiki …` command
@@ -35,6 +35,9 @@ src/llm_wiki_toolbox/
   hooks.py               `hooks install|status|uninstall` for claude / cursor settings and the git pre-commit
   check.py               `check [--staged]` (pages, index, queries.jsonl, skills)
   lifecycle.py           `init` (+ --adopt), `setup`, `doctor`, `upgrade` (MIGRATIONS for future vault changes)
+  merge.py               git merge drivers (page: frontmatter field rules + merge-file body; index: per-path entries)
+  sync.py                `sync`: refuse dirty, pull --rebase, stop on conflicts, rebuild index, check, push
+  ci.py                  `ci github`: workflow running `llm-wiki check` with a deploy key for the private toolbox
   frontmatter/
     types.py             Ref(kind…), NameOrRef(kind…), SourceEntry (raw | page | link | note), PageId, PartialDate
     base.py              BaseFrontmatter (universal fields), KindInfo, Parent, Synthesis (stock kind)

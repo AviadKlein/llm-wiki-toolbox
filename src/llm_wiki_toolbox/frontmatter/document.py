@@ -83,7 +83,18 @@ def ordered_data(model: BaseFrontmatter) -> dict[str, Any]:
 
 def render_frontmatter(model: BaseFrontmatter) -> str:
     """Render ``model`` as a ``---`` delimited YAML block, ending with a newline."""
-    data = {key: _FlowList(value) if key in FLOW_FIELDS else value for key, value in ordered_data(model).items()}
+    return render_data(ordered_data(model))
+
+
+def canonical_order(data: dict[str, Any]) -> dict[str, Any]:
+    """Plain frontmatter data in canonical key order (head, other fields, tail)."""
+    middle = [key for key in data if key not in HEAD_FIELDS and key not in TAIL_FIELDS]
+    return {key: data[key] for key in (*HEAD_FIELDS, *middle, *TAIL_FIELDS) if key in data}
+
+
+def render_data(data: dict[str, Any]) -> str:
+    """Render plain frontmatter data (already ordered) as a ``---`` block, the same way as a model."""
+    data = {key: _FlowList(value) if key in FLOW_FIELDS and isinstance(value, list) else value for key, value in data.items()}
     text = yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=float("inf"), default_flow_style=False)
     return f"---\n{text}---\n"
 

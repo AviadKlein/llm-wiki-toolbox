@@ -92,6 +92,21 @@ carried `gmail_labeled: true` are read as `wiki-ingested`.
 Big MCP results overflow to a JSON file the harness saves — pass that path to `llm-wiki gmail`. When a result comes back
 inline, extract it from the agent's own transcript `.jsonl` with a small script into scratch; never retype it.
 
+## Before the first run on a machine
+
+Ledgers are kept per mailbox (`raw/assets/automated/_ledger.<mailbox id>.json`) so several people can
+sync their own Gmail into one shared vault without conflicts. The mailbox id is random; the mapping
+to your address stays in your per-user config, never in the vault.
+
+```bash
+llm-wiki gmail mailbox list                      # mailboxes known on this machine (+ ids found in the vault)
+llm-wiki gmail mailbox add <your address>        # first time: creates an id
+llm-wiki gmail mailbox link <id> <your address>  # another machine, same mailbox: reuse the id
+```
+
+Every `llm-wiki gmail …` command records new entries in the current mailbox's ledger; duplicate
+checks read **all** ledgers in the vault, so an email two collaborators both received is captured once.
+
 ## Procedure
 
 ```
@@ -101,6 +116,11 @@ wiki-gmail-sync progress:
 - [ ] 3. Extract (subagent per item) → digest
 - [ ] 4. Ingest via wiki-ingest, mark ingested
 ```
+
+### Step 0 — Pull (shared vaults)
+
+If the repository has a remote: `llm-wiki sync --pull-only` (conflicts → the `wiki-sync` skill), so the
+ledgers include what collaborators already captured.
 
 ### Step 1 — Scan & capture (launch as a background `general-purpose` subagent)
 

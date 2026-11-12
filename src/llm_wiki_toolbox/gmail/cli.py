@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from llm_wiki_toolbox.cliutil import EXIT_USAGE, warn
 from llm_wiki_toolbox.gmail import __doc__ as gmail_doc
@@ -19,7 +19,9 @@ from llm_wiki_toolbox.gmail.commands import (
     command_set_status,
     command_write,
 )
-from llm_wiki_toolbox.gmail.ledger import load_email, resolve_automated_dir
+from llm_wiki_toolbox.fsops import write_text_atomic
+from llm_wiki_toolbox.gmail.ledger import CURRENT_MAILBOX, _read as load_one, ledger_name, load_email, mailboxes_in, resolve_automated_dir
+from llm_wiki_toolbox.gmail.models import LEDGER_FILENAME, Ledger
 from llm_wiki_toolbox.gmail.models import IGNORED_LABEL, INGESTED_LABEL, LINKED_EMAIL_TYPES, RECORD_STATUSES
 from llm_wiki_toolbox.vault import VaultError, resolve_root
 
@@ -30,8 +32,13 @@ def register(groups: argparse._SubParsersAction) -> None:
                                description=gmail_doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     vault = argparse.ArgumentParser(add_help=False)
     vault.add_argument("--vault", type=Path, help="vault folder (default: $LLM_WIKI_VAULT, else walk up from cwd)")
+    vault.add_argument("--mailbox", help="mailbox id whose ledger receives new entries (default: `gmail mailbox use`)")
     parser.set_defaults(handler=run)
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_with_parent(vault))
+
+    mailbox = commands.add_parser("mailbox", help="mailboxes on this machine: add | link | use | list | claim-legacy")
+    mailbox.add_argument("action", choices=("add", "link", "use", "list", "claim-legacy"))
+    mailbox.add_argument("values", nargs="*", help="add <address> | link <id> <address> | use <id>")
 
     known = commands.add_parser("known-ids", help="ids to exclude and the Gmail high-water mark")
     known.add_argument("--rebuild", action="store_true", help="re-add assets missing from the ledger")
@@ -94,12 +101,58 @@ def _with_parent(parent: argparse.ArgumentParser) -> type[argparse.ArgumentParse
     return Parser
 
 
+def _mailbox(args: argparse.Namespace) -> int:
+    from llm_wiki_toolbox import config
+    from llm_wiki_toolbox.fsops import trash
+
+    try:
+        automated: Optional[Path] = resolve_automated_dir(resolve_root(args.vault))
+    except (VaultError, FileNotFoundError):
+        automated = None
+    try:
+        match args.action, args.values:
+            case "add", [address]:
+                result: dict[str, object] = {"mailbox": config.add_mailbox(address), "address": address}
+            case "link", [mailbox_id, address]:
+                config.link_mailbox(mailbox_id, address)
+                result = {"mailbox": mailbox_id, "address": address}
+            case "use", [mailbox_id]:
+                config.use_mailbox(mailbox_id)
+                result = {"default_mailbox": mailbox_id}
+            case "list", []:
+                result = {"config": str(config.config_path()), "mailboxes": config.mailboxes(),
+                          "default_mailbox": config.current_mailbox(),
+                          "in_vault": mailboxes_in(automated) if automated else []}
+            case "claim-legacy", []:
+                mailbox_id = args.mailbox or config.current_mailbox()
+                legacy = automated / LEDGER_FILENAME if automated else None
+                if not mailbox_id or legacy is None or not legacy.is_file():
+                    raise config.ConfigError("needs a configured mailbox and a legacy raw/assets/automated/_ledger.json")
+                target = automated / ledger_name(mailbox_id)  # type: ignore[operator]
+                merged = {**load_one(legacy).entries, **(load_one(target).entries if target.is_file() else {})}
+                write_text_atomic(target, Ledger(entries=merged).model_dump_json(indent=2, exclude_none=True) + "\n")
+                saved = trash(automated.parent.parent.parent, legacy)  # type: ignore[union-attr]
+                result = {"mailbox": mailbox_id, "moved_entries": len(merged), "ledger": target.name, "legacy_saved_to": str(saved)}
+            case _:
+                raise config.ConfigError(f"usage: gmail mailbox add <address> | link <id> <address> | use <id> | list | claim-legacy")
+    except config.ConfigError as error:
+        warn(f"ERROR: {error}")
+        return EXIT_USAGE
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
 def run(args: argparse.Namespace) -> int:
+    from llm_wiki_toolbox import config
+
+    if args.command == "mailbox":
+        return _mailbox(args)
     try:
         automated = resolve_automated_dir(resolve_root(args.vault))
     except (VaultError, FileNotFoundError) as error:
         warn(f"ERROR: {error}")
         return EXIT_USAGE
+    CURRENT_MAILBOX[0] = args.mailbox or config.current_mailbox()
     match args.command:
         case "known-ids":
             code, result = command_known_ids(automated, args.rebuild)

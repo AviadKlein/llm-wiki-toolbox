@@ -105,3 +105,69 @@ def lookup(name: str) -> Optional[Path]:
         return registered().get(name)
     except ConfigError:
         return None
+
+
+# ------------------------------------------------------------------------------------------------
+# Gmail mailboxes: random id → address, kept here only (vaults store just the id in ledger names)
+# ------------------------------------------------------------------------------------------------
+
+MAILBOX_RE = re.compile(r"^[0-9a-f]{8}$")
+
+
+def mailboxes(document: Optional[TOMLDocument] = None) -> dict[str, str]:
+    document = load() if document is None else document
+    return {str(mid): str(entry.get("address", "")) for mid, entry in document.get("mailboxes", {}).items() if isinstance(entry, dict)}
+
+
+def _put_mailbox(document: TOMLDocument, mailbox_id: str, address: str) -> None:
+    if "mailboxes" not in document:
+        document["mailboxes"] = tomlkit.table(is_super_table=True)
+    entry = tomlkit.table()
+    entry["address"] = address
+    document["mailboxes"][mailbox_id] = entry  # type: ignore[index]
+    if not document.get("default_mailbox"):
+        document["default_mailbox"] = mailbox_id
+
+
+def add_mailbox(address: str) -> str:
+    """Return the id for ``address``, creating a random one the first time."""
+    import secrets
+
+    address = address.strip()
+    if "@" not in address:
+        raise ConfigError(f"expected an email address, got {address!r}")
+    document = load()
+    for mailbox_id, known in mailboxes(document).items():
+        if known.casefold() == address.casefold():
+            return mailbox_id
+    mailbox_id = secrets.token_hex(4)
+    _put_mailbox(document, mailbox_id, address)
+    save(document)
+    return mailbox_id
+
+
+def link_mailbox(mailbox_id: str, address: str) -> None:
+    """Use an existing id (from another machine / the vault's ledger names) for ``address``."""
+    if not MAILBOX_RE.match(mailbox_id):
+        raise ConfigError(f"mailbox id must be 8 hex characters, got {mailbox_id!r}")
+    document = load()
+    _put_mailbox(document, mailbox_id, address.strip())
+    save(document)
+
+
+def use_mailbox(mailbox_id: str) -> None:
+    document = load()
+    if mailbox_id not in mailboxes(document):
+        raise ConfigError(f"unknown mailbox {mailbox_id!r}; known: {sorted(mailboxes(document))}")
+    document["default_mailbox"] = mailbox_id
+    save(document)
+
+
+def current_mailbox() -> Optional[str]:
+    """The default mailbox id, or the only one configured, or None."""
+    document = load()
+    known = mailboxes(document)
+    chosen = document.get("default_mailbox")
+    if chosen and str(chosen) in known:
+        return str(chosen)
+    return next(iter(known)) if len(known) == 1 else None

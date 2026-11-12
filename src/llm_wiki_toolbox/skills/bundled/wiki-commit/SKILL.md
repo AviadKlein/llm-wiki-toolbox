@@ -48,7 +48,7 @@ Commit progress:
 - [ ] 4. GATE → git add (explicit paths)
 - [ ] 5. Compose the message
 - [ ] 6. GATE → git commit
-- [ ] 7. GATE → git push
+- [ ] 7. GATE → publish: `llm-wiki sync` (shared vault) or `git push`
 ```
 
 1. **State**: `git status --porcelain`; `git diff HEAD -- <v>/log.md` (the `## [` entries added
@@ -66,7 +66,10 @@ Commit progress:
 6. **GATE — commit**: show the message and the staged files; on approval commit with the message in
    a here-doc or a message file. If a pre-commit hook fails, fix the cause and make a **new**
    commit; never `--no-verify`.
-7. **GATE — push**: on approval `git push`. Never force-push. Declined → the commit stays local.
+7. **GATE — publish**: on approval, in a vault with a remote run `llm-wiki sync` — it pulls with
+   rebase (others' work merges in), rebuilds the index, checks, then pushes; follow the `wiki-sync`
+   skill if it reports conflicts. Without a remote, `git push` where applicable. Never force-push.
+   Declined → the commit stays local.
 
 ## Message format
 
@@ -97,7 +100,7 @@ Structural edits with no log entry: `chore: <what changed>`.
 
 ## Rules
 
-- Pause at all three gates.
+- Pause at all three gates (add, commit, publish).
 - Never stage a pending asset; explicit paths only.
 - No vague subjects (`update wiki`, `misc`).
 - Never force-push, never `--no-verify`.

@@ -64,7 +64,7 @@ class TestInstaller(unittest.TestCase):
             self.assertFalse((self.vault / agent / "skills" / "wiki-gmail-sync").exists())  # add-on not requested
             self.assertFalse((self.vault / agent / "skills" / "wiki-query").exists())       # user scope
         lock = json.loads((self.vault / ".llm-wiki" / "skills.lock").read_text(encoding="utf-8"))
-        self.assertEqual(sorted(lock["skills"]), ["wiki-commit", "wiki-design", "wiki-errata", "wiki-ingest", "wiki-prep"])
+        self.assertEqual(sorted(lock["skills"]), ["wiki-commit", "wiki-design", "wiki-errata", "wiki-ingest", "wiki-prep", "wiki-sync"])
         self.assertEqual(self.vault_run("status", "--scope", "vault")[0], 0)
         again = json.loads(self.vault_run("install", "--json")[1])["skills"]
         self.assertEqual({name: sorted(parts) for name, parts in again.items()}, {name: ["unchanged"] for name in again})

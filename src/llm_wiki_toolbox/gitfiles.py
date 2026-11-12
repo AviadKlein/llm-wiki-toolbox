@@ -20,7 +20,9 @@ def ignore_lines(policy: FilesPolicy) -> list[str]:
 
 
 def attribute_lines(policy: FilesPolicy) -> list[str]:
-    lines = ["* text=auto eol=lf", *(f"{name} merge=union" for name in UNION_MERGE)]
+    from llm_wiki_toolbox.merge import ATTRIBUTE_LINES
+
+    lines = ["* text=auto eol=lf", *(f"{name} merge=union" for name in UNION_MERGE), *ATTRIBUTE_LINES]
     lines += [f"{pattern} filter=lfs diff=lfs merge=lfs -text" for pattern in policy.lfs]
     return lines
 

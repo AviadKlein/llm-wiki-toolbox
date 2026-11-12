@@ -7,9 +7,9 @@ Cursor, …). A vault is a folder with `SCHEMA.md` (procedures) and `kinds.py` (
 
 ```bash
 # base: frontmatter, traces, prep images, assets, images, gmail
-uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.4.0'
+uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.5.0'
 # with document conversion (docling) and figure captioning (anthropic)
-uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.4.0'
+uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.5.0'
 ```
 
 Extras: `[docling]` for `prep convert`, `[caption]` for figure captions, `[all]` for both.
@@ -49,6 +49,19 @@ After installing a newer toolbox, run `llm-wiki upgrade` in each vault and commi
 | `llm-wiki check [--staged]` | pages, index, queries.jsonl, skills — what the pre-commit hook runs |
 | `llm-wiki upgrade` | bump the vault's pin and refresh skills, hook and managed git blocks |
 | `llm-wiki hooks install / status / uninstall [claude\|cursor\|git]` | trace hooks for the agents; the git pre-commit hook |
+| `llm-wiki sync [--pull-only\|--push-only\|--dry-run]` | pull --rebase, merge, rebuild index, check, push (never forced) |
+| `llm-wiki merge-driver page\|index …` | git merge drivers (called by git; registered by `setup`) |
+| `llm-wiki ci github` | workflow running `llm-wiki check` on pull requests |
+| `llm-wiki gmail mailbox add / link / use / list / claim-legacy` | per-mailbox Gmail ledgers (address kept in your per-user config only) |
+
+## Working on one wiki together
+
+GitHub is the only sync mechanism. Each person runs `llm-wiki setup` once per clone, then
+`llm-wiki sync` (the `wiki-commit` skill ends with it). The files every ingest touches are built to
+merge: `.gitattributes` (managed block) routes `index.md` and pages to llm-wiki's merge drivers and
+`log.md` / `queries.jsonl` / `model-errata.md` to git's `union` merge. Only real text conflicts
+on a page stop a sync; the `wiki-sync` skill resolves them keeping both contributions. Note that
+GitHub's web "Merge" button ignores custom merge drivers — merge locally with `llm-wiki sync`.
 
 Each vault has a committed `.llm-wiki/vault.toml` (name, toolbox pin, agents, add-ons, which files
 git ignores or stores with LFS, image filter settings). Per-machine facts live in the per-user
@@ -63,6 +76,7 @@ git ignores or stores with LFS, image filter settings). Per-machine facts live i
 | `wiki-commit` | vault | gated, structured commits of ingested work |
 | `wiki-errata` | vault | record model mistakes; propagate fixes on approval |
 | `wiki-design` | vault | interview the owner and shape `kinds.py` / `SCHEMA.md` |
+| `wiki-sync` | vault | resolve what `llm-wiki sync` cannot merge on its own |
 | `wiki-query` | user | answer questions from any project (finds the vault via `vaults show`) |
 | `wiki-gmail-sync` | vault, add-on `gmail` | Gmail/Drive → wiki capture (`skills install --with gmail`) |
 

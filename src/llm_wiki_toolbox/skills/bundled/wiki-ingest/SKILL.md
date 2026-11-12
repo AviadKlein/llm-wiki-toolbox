@@ -17,7 +17,9 @@ The universal **ingest** procedure. The vault's own `SCHEMA.md` and `kinds.py` (
 3. **Learn the page kinds from the CLI only:** `llm-wiki fm kinds`. Before writing a page of a kind:
    `llm-wiki fm spec <kind>` (fields, filename rule, body sections, index line). No `kinds.py` yet →
    stop and suggest the `wiki-design` skill.
-4. Determine the **source mode**:
+4. **Shared vault?** If the repository has a remote, run `llm-wiki sync --pull-only` first, so you
+   build on everyone's latest pages (conflicts → the `wiki-sync` skill).
+5. Determine the **source mode**:
    - **File source** (default): a file the human placed under `raw/`. Confirm it exists. If the
      human pasted text, ask them to drop it into `raw/` first — never write to `raw/` yourself.
    - **Linked source**: a Gmail email/thread or a Google Drive file ingested *in place* — nothing is
@@ -118,7 +120,7 @@ Long or quote-heavy values: `llm-wiki log append --stdin` with
 
 Tell the human: the source page, the pages created/updated, what their steering in Step 2 changed,
 and open questions worth a follow-up source. For a file source, `llm-wiki assets status` should now
-list it as *ingested*.
+list it as *ingested*. Suggest `wiki-commit` (which ends with `llm-wiki sync` in a shared vault).
 
 ## Worked example
 

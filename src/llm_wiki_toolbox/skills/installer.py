@@ -44,6 +44,7 @@ CATALOG: dict[str, SkillInfo] = {info.name: info for info in (
     SkillInfo("wiki-commit"),
     SkillInfo("wiki-errata"),
     SkillInfo("wiki-design"),
+    SkillInfo("wiki-sync"),
     SkillInfo("wiki-query", scope="user"),
     SkillInfo("wiki-gmail-sync", addon="gmail"),
 )}
