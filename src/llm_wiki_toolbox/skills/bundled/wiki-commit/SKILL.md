@@ -90,7 +90,7 @@ ingest: Quarterly planning notes
 
 Assets:    raw/assets/2026-07-01 Quarterly planning.md
 New pages: pages/source/quarterly-planning-2026-07-01.md, pages/decision/freeze-scope-for-q3.md
-Updated:   pages/project/data-platform.md, pages/person/dana-levi.md, index.md, log.md
+Updated:   pages/project/data-platform.md, pages/person/jane-doe.md, index.md, log.md
 ```
 
 Structural edits with no log entry: `chore: <what changed>`.

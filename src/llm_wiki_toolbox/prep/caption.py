@@ -44,9 +44,9 @@ class FigureContext:
     cross_refs: list[str] = field(default_factory=list)
 
 
-def caption_model(explicit: Optional[str] = None) -> str:
-    """The model to caption with: ``--caption-model``, then ``$LLM_WIKI_CAPTION_MODEL``, then the default."""
-    return explicit or os.environ.get(CAPTION_MODEL_ENV) or DEFAULT_CAPTION_MODEL
+def caption_model(explicit: Optional[str] = None, configured: Optional[str] = None) -> str:
+    """The model to caption with: ``--caption-model``, ``$LLM_WIKI_CAPTION_MODEL``, the vault's ``caption_model``, the default."""
+    return explicit or os.environ.get(CAPTION_MODEL_ENV) or configured or DEFAULT_CAPTION_MODEL
 
 
 def _sentences_mentioning(label_number: str, md: str) -> list[str]:

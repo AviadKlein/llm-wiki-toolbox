@@ -107,7 +107,7 @@ class TestSourceEntry(unittest.TestCase):
             self.validate("raw/gone.md")
 
     def test_link_title_may_contain_brackets(self) -> None:
-        link = "[Acme Roadmap [Q4] - Review](https://example.com/r)"
+        link = "[Team Roadmap [Q4] - Review](https://example.com/r)"
         self.assertEqual(self.validate(link), link)
 
     def test_untitled_link_raises(self) -> None:

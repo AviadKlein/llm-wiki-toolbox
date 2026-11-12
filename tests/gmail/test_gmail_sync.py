@@ -126,7 +126,7 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(wga.detect_gemini_problem(text), "Gemini couldn't generate notes because there was not enough conversation.")
 
     def test_meeting_content_is_not_a_problem(self) -> None:
-        self.assertIsNone(wga.detect_gemini_problem("Maksym was unable to generate reports with Code Burn."))
+        self.assertIsNone(wga.detect_gemini_problem("John was unable to generate reports with the tool."))
 
     def test_email_message_fields(self) -> None:
         email = wga.EmailMessage(message_id="M", thread_id="T", subject="Notes: “DS::GG” Oct 1, 2026", body=email_message()["plaintextBody"], epoch=1)

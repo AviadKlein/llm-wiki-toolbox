@@ -46,11 +46,11 @@ class TestFrontmatterCli(unittest.TestCase):
         self.assertEqual(err, "error: unknown kind 'ghost'; this vault defines: project, task, person, synthesis\n")
 
     def test_set_then_check(self) -> None:
-        page = self.vault / "pages/person/john-roe.md"
+        page = self.vault / "pages/person/john-doe.md"
         page.write_text("John.\n", encoding="utf-8")
-        code, out, _ = self.run_cli("fm", "set", str(page), "--json", '{"title": "John Roe"}', "--today", "2026-11-02")
+        code, out, _ = self.run_cli("fm", "set", str(page), "--json", '{"title": "John Doe"}', "--today", "2026-11-02")
         self.assertEqual(code, 0)
-        self.assertRegex(out, r"^ok: pages/person/john-roe.md \[person\] id=\w{10}\n$")
+        self.assertRegex(out, r"^ok: pages/person/john-doe.md \[person\] id=\w{10}\n$")
         self.assertEqual(self.run_cli("fm", "check", str(page))[0], 0)
 
     def test_set_refusal_exits_1(self) -> None:

@@ -2,7 +2,7 @@
 
 The `llm-wiki` tool for LLM-maintained wiki vaults. One module per concern. The scripts that used to
 live in a wiki repo are subcommands, and the agent skills ship as package data (`skills install`).
-Still to come: `init`/`setup`/`doctor`/`check`/`upgrade`, hooks installers, merge drivers and `sync`.
+Still to come (collaboration): merge drivers, `sync`, the `wiki-sync` skill, per-mailbox Gmail ledgers, `--ci github`.
 
 Skill text lives in `src/llm_wiki_toolbox/skills/bundled/<name>/`. Edit it there — never in a
 vault's installed copy — and make every command it mentions an `llm-wiki …` command
@@ -30,6 +30,11 @@ src/llm_wiki_toolbox/
   vaults.py              `vaults list|add|remove|show`; vault.expand_vault_arg resolves names for --vault
   scaffold/              starter vault files (templates/, package data) for `init`
   skills/                bundled/<name>/SKILL.md (+ references/), installer.py (lock, stamp, status), cli.py
+  vaultconf.py           <vault>/.llm-wiki/vault.toml model, version pins (pin_for, satisfies)
+  gitfiles.py            managed blocks in .gitignore / .gitattributes from vault.toml [files]
+  hooks.py               `hooks install|status|uninstall` for claude / cursor settings and the git pre-commit
+  check.py               `check [--staged]` (pages, index, queries.jsonl, skills)
+  lifecycle.py           `init` (+ --adopt), `setup`, `doctor`, `upgrade` (MIGRATIONS for future vault changes)
   frontmatter/
     types.py             Ref(kind…), NameOrRef(kind…), SourceEntry (raw | page | link | note), PageId, PartialDate
     base.py              BaseFrontmatter (universal fields), KindInfo, Parent, Synthesis (stock kind)

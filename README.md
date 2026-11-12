@@ -7,12 +7,25 @@ Cursor, …). A vault is a folder with `SCHEMA.md` (procedures) and `kinds.py` (
 
 ```bash
 # base: frontmatter, traces, prep images, assets, images, gmail
-uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.3.0'
+uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.4.0'
 # with document conversion (docling) and figure captioning (anthropic)
-uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.3.0'
+uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.4.0'
 ```
 
 Extras: `[docling]` for `prep convert`, `[caption]` for figure captions, `[all]` for both.
+
+## Start a wiki
+
+```bash
+llm-wiki init ~/wikis/notes --name notes            # new vault: files, skills, git, hook, registry
+cd ~/wikis/notes && llm-wiki doctor                 # ✓ / ! / ✗ per check
+# open the folder in Claude Code or Cursor and run /wiki-design
+
+git clone <a shared wiki> && cd <it> && llm-wiki setup   # once per clone and machine
+llm-wiki init <existing vault> --adopt                  # add the toolbox to a vault you already have
+```
+
+After installing a newer toolbox, run `llm-wiki upgrade` in each vault and commit the result.
 
 ## Commands
 
@@ -30,6 +43,16 @@ Extras: `[docling]` for `prep convert`, `[caption]` for figure captions, `[all]`
 | `llm-wiki fm dirs [--create]` | page folders vs `kinds.py`: missing, unowned, case clashes |
 | `llm-wiki vaults list / add / remove / show` | vaults on this machine; names work as `--vault NAME` |
 | `llm-wiki skills list / install / status / update / uninstall` | the bundled agent skills, installed into `.claude/skills/` and `.cursor/skills/` |
+| `llm-wiki init <dir> --name N` / `init <dir> --adopt` | create a vault / add the toolbox to an existing one |
+| `llm-wiki setup` | once per clone and machine: version pin, git hook, registry, user hooks, wiki-query |
+| `llm-wiki doctor` | diagnose the machine and the vault |
+| `llm-wiki check [--staged]` | pages, index, queries.jsonl, skills — what the pre-commit hook runs |
+| `llm-wiki upgrade` | bump the vault's pin and refresh skills, hook and managed git blocks |
+| `llm-wiki hooks install / status / uninstall [claude\|cursor\|git]` | trace hooks for the agents; the git pre-commit hook |
+
+Each vault has a committed `.llm-wiki/vault.toml` (name, toolbox pin, agents, add-ons, which files
+git ignores or stores with LFS, image filter settings). Per-machine facts live in the per-user
+`config.toml` (`llm-wiki vaults list` shows its path).
 
 ## Bundled skills
 

@@ -23,7 +23,13 @@ GROUPS: dict[str, str] = {
     "log": "llm_wiki_toolbox.log",
     "vaults": "llm_wiki_toolbox.vaults",
     "skills": "llm_wiki_toolbox.skills.cli",
+    "hooks": "llm_wiki_toolbox.hooks",
+    "check": "llm_wiki_toolbox.check",
     "gmail": "llm_wiki_toolbox.gmail.cli",
+    "init": "llm_wiki_toolbox.lifecycle",
+    "setup": "llm_wiki_toolbox.lifecycle",
+    "doctor": "llm_wiki_toolbox.lifecycle",
+    "upgrade": "llm_wiki_toolbox.lifecycle",
 }
 
 
@@ -32,9 +38,9 @@ def build_parser(only: Optional[str] = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="llm-wiki", description="Tooling for LLM-maintained wiki vaults.")
     parser.add_argument("--version", action="version", version=f"llm-wiki-toolbox {__version__}")
     groups = parser.add_subparsers(dest="group", required=True)
-    for name, module in GROUPS.items():
-        if only is None or name == only:
-            importlib.import_module(module).register(groups)
+    modules = [GROUPS[only]] if only is not None else list(dict.fromkeys(GROUPS.values()))
+    for module in modules:
+        importlib.import_module(module).register(groups)
     return parser
 
 

@@ -39,7 +39,7 @@ GEMINI_PROBLEM_PATTERNS: Tuple[str, ...] = (
     r"too short to",
 )
 # A problem sentence must be about the notes themselves, not a meeting topic
-# ("Maksym was unable to generate reports" is content, not a Gemini failure).
+# ("John was unable to generate reports" is content, not a Gemini failure).
 GEMINI_SUBJECT_PATTERN = re.compile(r"\b(?:notes|gemini|transcript|transcription|summary)\b", re.IGNORECASE)
 TAB_KEYS: Dict[str, str] = {
     "quick notes": "quick_notes",

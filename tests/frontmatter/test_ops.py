@@ -118,11 +118,11 @@ class TestCheck(VaultTestCase):
 
 class TestSet(VaultTestCase):
     def test_new_page_gets_managed_fields(self) -> None:
-        self.write("pages/person/john-roe.md", "John.\n")
-        model = set_frontmatter(self.vault, "pages/person/john-roe.md", {"title": "John Roe", "external": True}, TODAY)
+        self.write("pages/person/john-doe.md", "John.\n")
+        model = set_frontmatter(self.vault, "pages/person/john-doe.md", {"title": "John Doe", "external": True}, TODAY)
         self.assertRegex(model.id, ID_PATTERN)
         self.assertEqual((model.vault, model.kind, model.created, model.updated), ("demo", "person", TODAY, TODAY))
-        self.assertTrue(self.read("pages/person/john-roe.md").endswith("---\n\nJohn.\n"))
+        self.assertTrue(self.read("pages/person/john-doe.md").endswith("---\n\nJohn.\n"))
 
     def test_set_twice_keeps_id_and_created(self) -> None:
         first = set_frontmatter(self.vault, "pages/person/jane-doe.md", {"title": "Jane"}, TODAY)

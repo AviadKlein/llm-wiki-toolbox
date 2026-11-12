@@ -44,9 +44,9 @@ Two rules:
 
 ## Example — a Gmail thread
 
-The human says "ingest the email to Dana about the hackathon budget".
+The human says "ingest the email to Jane about the hackathon budget".
 
-1. `search_threads(query="to:dana hackathon")` → thread `18c0ffee0000abcd`; `get_thread(...)`.
+1. `search_threads(query="to:jane hackathon")` → thread `18c0ffee0000abcd`; `get_thread(...)`.
 2. Takeaways; pause.
 3. Body of `pages/source/hackathon-budget.md`, then:
    ```bash
@@ -64,7 +64,7 @@ The human says "ingest the email to Dana about the hackathon budget".
 
    - Provider: Gmail (thread ingested whole)
    - threadId: `18c0ffee0000abcd`
-   - Participants: you@example.com → dana@example.com
+   - Participants: you@example.com → jane@example.com
    - Date: 2026-07-29
    - Re-fetch: `Gmail get_thread(threadId="18c0ffee0000abcd", messageFormat=FULL_CONTENT)`
    ```

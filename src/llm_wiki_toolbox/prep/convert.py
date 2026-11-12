@@ -37,6 +37,7 @@ from typing import Any, Literal, Optional, Sequence
 
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_NEEDS_HUMAN, EXIT_OK, EXIT_USAGE, emit, missing_extra, warn
 from llm_wiki_toolbox.fsops import posix_relative, safe_filename, trash, write_bytes_atomic, write_text_atomic
+from llm_wiki_toolbox import vaultconf
 from llm_wiki_toolbox.prep import caption
 from llm_wiki_toolbox.vault import VaultError, resolve_root
 
@@ -283,9 +284,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--vault", type=Path, help="vault folder (default: $LLM_WIKI_VAULT, else walk up from the input)")
     parser.add_argument("--output", type=Path, help="folder for the .md (default: <vault>/raw/converted)")
     parser.add_argument("--images-dir", type=Path, help="folder for images (default: <vault>/raw/images)")
-    parser.add_argument("--min-px", type=int, default=DEFAULT_MIN_PX, help=f"skip images smaller than this on either side (default {DEFAULT_MIN_PX}; 0 = off)")
-    parser.add_argument("--repeat-threshold", type=int, default=DEFAULT_REPEAT_THRESHOLD,
-                        help=f"skip images repeated this often in one document (default {DEFAULT_REPEAT_THRESHOLD}; 0 = off)")
+    parser.add_argument("--min-px", type=int, help=f"skip images smaller than this on either side (default: vault.toml [images], else {DEFAULT_MIN_PX}; 0 = off)")
+    parser.add_argument("--repeat-threshold", type=int,
+                        help=f"skip images repeated this often in one document (default: vault.toml [images], else {DEFAULT_REPEAT_THRESHOLD}; 0 = off)")
     parser.add_argument("--caption", action=argparse.BooleanOptionalAction, default=True,
                         help="caption kept figures (needs the [caption] extra and an Anthropic API key)")
     parser.add_argument("--caption-model", help=f"model id (default ${caption.CAPTION_MODEL_ENV} or {caption.DEFAULT_CAPTION_MODEL})")
@@ -318,6 +319,14 @@ def command(args: argparse.Namespace) -> int:
     except VaultError as error:
         warn(f"ERROR: {error}")
         return EXIT_ENVIRONMENT
+    try:
+        settings = vaultconf.load(root)
+    except vaultconf.VaultConfigError as error:
+        warn(f"ERROR: {error}")
+        return EXIT_ENVIRONMENT
+    images_policy = settings.images if settings else vaultconf.ImagesPolicy()
+    min_px = args.min_px if args.min_px is not None else images_policy.min_px
+    repeat_threshold = args.repeat_threshold if args.repeat_threshold is not None else images_policy.repeat_threshold
     output_dir = (args.output or root / "raw" / "converted").expanduser().resolve()
     images_dir = (args.images_dir or root / "raw" / "images").expanduser().resolve()
     output = output_dir / safe_filename(f"{source.stem}.md")
@@ -339,12 +348,12 @@ def command(args: argparse.Namespace) -> int:
     warnings: list[str] = []
     if (placeholders := count_image_placeholders(md)) != len(figures):
         warnings.append(f"{placeholders} image placeholders but {len(figures)} pictures; links follow document order")
-    results = classify_figures(figures, args.min_px, args.repeat_threshold)
+    results = classify_figures(figures, min_px, repeat_threshold)
     stored = store_figures(figures, results, images_dir, args.dry_run)
 
     captions: dict[int, tuple[Optional[str], str]] = {}
     client = _caption_client(args.caption and not args.dry_run and bool(stored))
-    model = caption.caption_model(args.caption_model)
+    model = caption.caption_model(args.caption_model, settings.caption_model if settings else None)
     if client is not None:
         captions = caption_figures(md, results, images_dir, metadata["title"], model, client)
 
