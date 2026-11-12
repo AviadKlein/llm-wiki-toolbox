@@ -20,7 +20,10 @@ IDENTITY = {"GIT_AUTHOR_NAME": "Tester", "GIT_COMMITTER_NAME": "Tester",
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if out.returncode != 0:
+        raise AssertionError(f"git {' '.join(args)} failed ({out.returncode}):\n{out.stdout}\n{out.stderr}")
+    return out.stdout
 
 
 def cli(cwd: Path, *argv: str) -> tuple[int, dict]:
