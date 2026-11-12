@@ -67,3 +67,14 @@ class TestFrontmatterCli(unittest.TestCase):
         code, _, err = self.run_cli("fm", "kinds", "--vault", str(Path(self.temp.name) / "nowhere"))
         self.assertEqual(code, 2)
         self.assertIn("error: no kinds.py in", err)
+
+
+class TestOutputEncoding(unittest.TestCase):
+    def test_non_ascii_output_survives_a_legacy_code_page(self) -> None:
+        import subprocess
+        import sys
+
+        code = "from llm_wiki_toolbox.cli import _utf8_streams; _utf8_streams(); print('✓ — ok')"
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, env={**__import__("os").environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.decode("utf-8").strip(), "✓ — ok")

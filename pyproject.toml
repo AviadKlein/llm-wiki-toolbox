@@ -1,6 +1,6 @@
 [project]
 name = "llm-wiki-toolbox"
-version = "0.5.0"
+version = "0.5.1"
 description = "Tooling for LLM-maintained markdown wiki vaults: typed frontmatter, query traces, source prep, and the `llm-wiki` CLI."
 readme = "README.md"
 requires-python = ">=3.11"
