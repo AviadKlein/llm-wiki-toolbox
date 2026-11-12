@@ -1,8 +1,12 @@
 # AGENTS.md — llm-wiki-toolbox
 
-The `llm-wiki` tool for LLM-maintained wiki vaults. One module per concern. Phase 1 of the
-toolbox plan: the scripts that used to live in a wiki repo (`wiki-prep`, `wiki-gmail-sync`,
-`which_ingested`) are now subcommands. Skills, `init`/`setup`, hooks installers and `sync` follow.
+The `llm-wiki` tool for LLM-maintained wiki vaults. One module per concern. The scripts that used to
+live in a wiki repo are subcommands, and the agent skills ship as package data (`skills install`).
+Still to come: `init`/`setup`/`doctor`/`check`/`upgrade`, hooks installers, merge drivers and `sync`.
+
+Skill text lives in `src/llm_wiki_toolbox/skills/bundled/<name>/`. Edit it there — never in a
+vault's installed copy — and make every command it mentions an `llm-wiki …` command
+(`tests/test_skills.py` rejects script paths).
 
 ## Layout
 
@@ -20,6 +24,12 @@ src/llm_wiki_toolbox/
   assets.py              `assets status`
   images.py              `images status`
   gmail/                 Gmail add-on: models, parse (pure text), ledger (vault I/O), commands, cli
+  index.py               `index build|migrate`: index.md generated from summary + KindInfo.index_fields/index_sort
+  log.py                 `log append`: attributed, append-only entries (file lock; --stdin JSON)
+  config.py              per-user config.toml (vault registry, defaults); tomlkit keeps user comments
+  vaults.py              `vaults list|add|remove|show`; vault.expand_vault_arg resolves names for --vault
+  scaffold/              starter vault files (templates/, package data) for `init`
+  skills/                bundled/<name>/SKILL.md (+ references/), installer.py (lock, stamp, status), cli.py
   frontmatter/
     types.py             Ref(kind…), NameOrRef(kind…), SourceEntry (raw | page | link | note), PageId, PartialDate
     base.py              BaseFrontmatter (universal fields), KindInfo, Parent, Synthesis (stock kind)

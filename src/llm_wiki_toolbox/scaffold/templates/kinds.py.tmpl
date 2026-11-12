@@ -1,0 +1,60 @@
+"""Page kinds for this vault — the single source of truth for which kinds exist and what they hold.
+
+Human-owned, like SCHEMA.md: the LLM proposes edits and never applies them silently.
+Agents read this through the CLI (`llm-wiki fm kinds`, `llm-wiki fm spec <kind>`), not directly.
+Imports allowed here: llm_wiki_toolbox.frontmatter, pydantic, typing, datetime.
+
+Written by `llm-wiki init`; shape it with the `wiki-design` skill or by hand, then run
+`llm-wiki fm kinds` (does it load?) and `llm-wiki fm dirs --create` (folders for new kinds).
+"""
+from __future__ import annotations
+
+from typing import ClassVar, Literal, Optional
+
+from pydantic import Field
+
+from llm_wiki_toolbox.frontmatter import BaseFrontmatter, KindInfo, Synthesis
+
+VAULT = "{{vault_name}}"  # written into every page's `vault` field
+
+GUIDE = """\
+Describe here how to choose between kinds: the hierarchy (if any) and placement rules of thumb.
+"""
+
+
+class Source(BaseFrontmatter):
+    kind: Literal["source"]
+    info: ClassVar[KindInfo] = KindInfo(
+        folder="pages/source",
+        purpose="A summary of one ingested source.",
+        use_when="Ingesting a raw/ file or a linked source; one page per source.",
+        filename="kebab-case form of the source's title",
+        index_heading="Sources",
+        index_fields=("source_type",),
+    )
+    source_type: Literal["article", "internal_doc", "transcript", "email", "other"]
+    author: Optional[str] = None
+    url: Optional[str] = Field(default=None, description="Stable link for linked sources.")
+
+
+# Example of a kind with a parent (uncomment and adapt):
+#
+# from llm_wiki_toolbox.frontmatter import Parent, Ref
+#
+# class Project(BaseFrontmatter):
+#     kind: Literal["project"]
+#     info: ClassVar[KindInfo] = KindInfo(
+#         folder="pages/project", purpose="An initiative.", index_heading="Projects",
+#         body_sections=("## Tasks",), index_fields=("status",),
+#     )
+#     status: Literal["active", "done"]
+#
+# class Task(BaseFrontmatter):
+#     kind: Literal["task"]
+#     info: ClassVar[KindInfo] = KindInfo(
+#         folder="pages/task", purpose="A task inside one project.", index_heading="Tasks",
+#         parent=Parent(kind="project", field="project", listed_in="## Tasks"),
+#     )
+#     project: Ref("project") = Field(description="Parent project.")
+
+KINDS = (Source, Synthesis)
