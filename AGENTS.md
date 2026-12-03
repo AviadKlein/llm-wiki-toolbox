@@ -14,6 +14,7 @@ vault's installed copy — and make every command it mentions an `llm-wiki …` 
 src/llm_wiki_toolbox/
   cli.py                 `llm-wiki` entry point; groups are imported lazily (only the one invoked)
   cliutil.py             exit codes (0 ok, 1 findings, 2 usage, 3 environment, 4 needs a human), JSON output
+  style.py               terminal colors (tty / NO_COLOR / FORCE_COLOR), colored argparse help and errors
   fsops.py               non-destructive, cross-platform file ops: atomic writes, trash, safe names, POSIX paths
   userdirs.py            per-user config/state folders (Windows/XDG) and a cross-platform file lock
   vault.py               Vault: find a vault root, import its kinds.py, validate the kind registry;
@@ -38,6 +39,7 @@ src/llm_wiki_toolbox/
   merge.py               git merge drivers (page: frontmatter field rules + merge-file body; index: per-path entries)
   sync.py                `sync`: refuse dirty, pull --rebase, stop on conflicts, rebuild index, check, push
   ci.py                  `ci github`: workflow running `llm-wiki check` with a deploy key for the private toolbox
+  stats.py               `stats`: page counts per kind, page→page link graph (mean/median/max in & out, orphans, broken)
   frontmatter/
     types.py             Ref(kind…), NameOrRef(kind…), SourceEntry (raw | page | link | note), PageId, PartialDate
     base.py              BaseFrontmatter (universal fields), KindInfo, Parent, Synthesis (stock kind)

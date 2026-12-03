@@ -23,7 +23,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from llm_wiki_toolbox import __version__, config, gitfiles, vaultconf
+from llm_wiki_toolbox import __version__, config, gitfiles, style, vaultconf
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, emit, warn
 from llm_wiki_toolbox.fsops import read_text, write_text_atomic
 from llm_wiki_toolbox.vault import KINDS_FILE, SCHEMA_FILE, Vault, VaultError, resolve_root
@@ -209,13 +209,13 @@ def init(args: argparse.Namespace) -> int:
         emit(report)
     else:
         for line in done:
-            print(f"✓ {line}")
+            print(f"{style.mark('✓')} {line}")
         for line in notes:
-            print(f"! {line}")
+            print(f"{style.mark('!')} {line}")
         if not args.adopt:
-            print(f"\nNext: open {root} in Claude Code or Cursor and run /wiki-design to shape kinds.py.")
+            print(f"\n{style.heading('Next:')} open {root} in Claude Code or Cursor and run /wiki-design to shape kinds.py.")
         elif not (root / KINDS_FILE).is_file():
-            print("\nNext: this vault has no kinds.py yet — run /wiki-design to create it.")
+            print(f"\n{style.heading('Next:')} this vault has no kinds.py yet — run /wiki-design to create it.")
     return EXIT_OK
 
 
@@ -292,9 +292,9 @@ def setup(args: argparse.Namespace) -> int:
         emit({"vault": str(root), "done": done, "notes": notes})
     else:
         for line in done:
-            print(f"✓ {line}")
+            print(f"{style.mark('✓')} {line}")
         for line in notes:
-            print(f"! {line}")
+            print(f"{style.mark('!')} {line}")
     return EXIT_OK
 
 
@@ -394,7 +394,7 @@ def doctor(args: argparse.Namespace) -> int:
     else:
         width = max(len(r["check"]) for r in rows)
         for r in rows:
-            print(f"{r['mark']} {r['check']:{width}}  {r['detail']}")
+            print(f"{style.mark(r['mark'])} {style.bold(r['check'].ljust(width))}  {r['detail']}")
     return EXIT_FINDINGS if any(r["mark"] == "✗" for r in rows) else EXIT_OK
 
 
@@ -457,9 +457,9 @@ def upgrade(args: argparse.Namespace) -> int:
         emit({"vault": str(root), "dry_run": dry, "done": done, "notes": notes})
     else:
         for line in done or ["nothing to upgrade"]:
-            print(f"✓ {line}")
+            print(f"{style.mark('✓')} {line}")
         for line in notes:
-            print(f"! {line}")
+            print(f"{style.mark('!')} {line}")
         if done and not dry:
             print("\nChanges are uncommitted: review them and commit with the wiki-commit skill (`chore: upgrade llm-wiki`).")
     return EXIT_OK

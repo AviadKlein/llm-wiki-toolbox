@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_FINDINGS, EXIT_OK, emit, warn
 from llm_wiki_toolbox.vault import Vault, VaultError, resolve_root
 
@@ -137,9 +138,9 @@ def command(args: argparse.Namespace) -> int:
     else:
         for f in findings:
             mark = "✗" if not f.ok else "!" if f.warning else "✓"
-            print(f"{mark} {f.vault}: {f.check} — {f.detail}")
+            print(f"{style.mark(mark)} {style.bold(f.vault)}: {f.check} {style.dim('—')} {f.detail}")
             for problem in f.problems[:20]:
-                print(f"    {problem}")
+                print(f"    {style.bad(problem) if not f.ok else problem}")
         if args.staged and not findings:
             print("nothing staged in a vault")
     return EXIT_FINDINGS if failed else EXIT_OK

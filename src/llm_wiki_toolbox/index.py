@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_FINDINGS, EXIT_OK, emit, warn
 from llm_wiki_toolbox.frontmatter.document import Page, render_page, write_atomic
 from llm_wiki_toolbox.frontmatter.ops import validate_data
@@ -228,7 +229,7 @@ def _build(args: argparse.Namespace) -> int:
     old = read_text(path) if path.is_file() else ""
     new = render_index(vault, old)
     if new == old:
-        print(f"{INDEX_FILE} is up to date")
+        print(f"{INDEX_FILE} is {style.ok('up to date')}")
         return EXIT_OK
     diff = list(difflib.unified_diff(old.splitlines(), new.splitlines(), f"a/{INDEX_FILE}", f"b/{INDEX_FILE}", lineterm="", n=0))
     added = sum(1 for line in diff if line.startswith("+") and not line.startswith("+++"))
@@ -236,13 +237,13 @@ def _build(args: argparse.Namespace) -> int:
     if args.check or args.dry_run:
         if args.dry_run:
             print("\n".join(diff))
-        print(f"{INDEX_FILE} is stale: {added} line(s) to add, {removed} to remove; run `llm-wiki index build`")
+        print(f"{INDEX_FILE} is {style.caution('stale')}: {added} line(s) to add, {removed} to remove; run `llm-wiki index build`")
         return EXIT_FINDINGS if args.check else EXIT_OK
     if path.is_file():
         saved = trash(vault.root, path, copy=True)
         warn(f"previous {INDEX_FILE} saved to {posix_relative(saved, vault.root)}")
     write_atomic(path, new)
-    print(f"{INDEX_FILE} rebuilt: {added} line(s) added, {removed} removed")
+    print(f"{INDEX_FILE} {style.ok('rebuilt')}: {added} line(s) added, {removed} removed")
     return EXIT_OK
 
 

@@ -21,6 +21,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_FINDINGS, EXIT_NEEDS_HUMAN, EXIT_OK, emit, warn
 from llm_wiki_toolbox.vault import KINDS_FILE, SCHEMA_FILE, VaultError, resolve_root
 
@@ -146,7 +147,7 @@ def command(args: argparse.Namespace) -> int:
         return code
     status = report.get("status")
     if status == "synced":
-        print("✓ synced" + (" (pushed)" if report.get("pushed") else " (pull only)"))
+        print(f"{style.mark('✓')} synced" + (" (pushed)" if report.get("pushed") else " (pull only)"))
         for line in report.get("changed_by_others", []):
             print(f"  from others: {line}")
         for path in report.get("index_rebuilt", []):
@@ -154,7 +155,7 @@ def command(args: argparse.Namespace) -> int:
     elif status == "dry_run":
         print(f"behind {report['behind']}, ahead {report['ahead']} (after fetch); nothing changed")
     else:
-        print(f"✗ {status}: {report.get('error') or report.get('hint', '')}")
+        print(f"{style.mark('✗')} {style.bad(status)}: {report.get('error') or report.get('hint', '')}")
         for name in report.get("conflicts", []) or report.get("files", []):
             print(f"  {name}")
         for finding in report.get("checks", []):

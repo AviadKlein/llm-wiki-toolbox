@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.trace import recorder
 from llm_wiki_toolbox.trace.adapters import from_claude, from_cursor
 from llm_wiki_toolbox.vault import expand_vault_arg
@@ -88,7 +89,7 @@ def _capture(harness: str, event: str, raw: str) -> None:
 def _with_vault(args: argparse.Namespace, handler: Any) -> int:
     root = vault_root_of(expand_vault_arg(args.vault) if args.vault is not None else Path.cwd())
     if root is None:
-        print(f"error: no vault (a folder with kinds.py and SCHEMA.md) at or above {args.vault or Path.cwd()}; pass --vault",
+        print(style.prefixed(f"error: no vault (a folder with kinds.py and SCHEMA.md) at or above {args.vault or Path.cwd()}; pass --vault", sys.stderr),
               file=sys.stderr)
         return 2
     return handler(args, root)
@@ -99,7 +100,7 @@ def _validate(args: argparse.Namespace, vault: Path) -> int:
     for problem in problems:
         print(f"{vault.name}/{TRACE_FILE}: {problem}", file=sys.stderr)
     if not problems:
-        print(f"ok: {vault.name}/{TRACE_FILE}")
+        print(style.prefixed(f"ok: {vault.name}/{TRACE_FILE}"))
     return 1 if problems else 0
 
 
@@ -116,7 +117,7 @@ def _list(args: argparse.Namespace, vault: Path) -> int:
 def _show(args: argparse.Namespace, vault: Path) -> int:
     trace = assemble(load_events(vault)).get(args.query_id)
     if trace is None:
-        print(f"error: no query {args.query_id!r} in {vault / TRACE_FILE}", file=sys.stderr)
+        print(style.prefixed(f"error: no query {args.query_id!r} in {vault / TRACE_FILE}", sys.stderr), file=sys.stderr)
         return 2
     if args.json:
         return _print(trace.model_dump_json(indent=2))

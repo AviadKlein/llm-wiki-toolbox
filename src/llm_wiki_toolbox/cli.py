@@ -11,6 +11,7 @@ import sys
 from typing import Optional, Sequence
 
 from llm_wiki_toolbox import __version__
+from llm_wiki_toolbox.style import ArgumentParser
 
 # group name → module exposing ``register(groups)``
 GROUPS: dict[str, str] = {
@@ -33,12 +34,13 @@ GROUPS: dict[str, str] = {
     "merge-driver": "llm_wiki_toolbox.merge",
     "sync": "llm_wiki_toolbox.sync",
     "ci": "llm_wiki_toolbox.ci",
+    "stats": "llm_wiki_toolbox.stats",
 }
 
 
 def build_parser(only: Optional[str] = None) -> argparse.ArgumentParser:
     """Build the top-level parser; with ``only``, register just that group."""
-    parser = argparse.ArgumentParser(prog="llm-wiki", description="Tooling for LLM-maintained wiki vaults.")
+    parser = ArgumentParser(prog="llm-wiki", description="Tooling for LLM-maintained wiki vaults.")
     parser.add_argument("--version", action="version", version=f"llm-wiki-toolbox {__version__}")
     groups = parser.add_subparsers(dest="group", required=True)
     modules = [GROUPS[only]] if only is not None else list(dict.fromkeys(GROUPS.values()))

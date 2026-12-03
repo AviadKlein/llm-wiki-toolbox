@@ -7,9 +7,9 @@ Cursor, …). A vault is a folder with `SCHEMA.md` (procedures) and `kinds.py` (
 
 ```bash
 # base: frontmatter, traces, prep images, assets, images, gmail
-uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.5.1'
+uv tool install 'llm-wiki-toolbox @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.6.0'
 # with document conversion (docling) and figure captioning (anthropic)
-uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.5.1'
+uv tool install 'llm-wiki-toolbox[all] @ git+ssh://git@github-personal/<account>/llm-wiki-toolbox.git@v0.6.0'
 ```
 
 Extras: `[docling]` for `prep convert`, `[caption]` for figure captions, `[all]` for both.
@@ -52,7 +52,10 @@ After installing a newer toolbox, run `llm-wiki upgrade` in each vault and commi
 | `llm-wiki sync [--pull-only\|--push-only\|--dry-run]` | pull --rebase, merge, rebuild index, check, push (never forced) |
 | `llm-wiki merge-driver page\|index …` | git merge drivers (called by git; registered by `setup`) |
 | `llm-wiki ci github` | workflow running `llm-wiki check` on pull requests |
+| `llm-wiki stats [--list] [--top N] [--json]` | pages (per kind), page→page links, links per page, incoming/outgoing mean · median · max, broken and external links, orphans, dead ends, most-linked pages |
 | `llm-wiki gmail mailbox add / link / use / list / claim-legacy` | per-mailbox Gmail ledgers (address kept in your per-user config only) |
+
+Human-readable output is colored on a terminal (✓ / ! / ✗, errors, headings, `--help`). `NO_COLOR=1` turns color off, `FORCE_COLOR=1` keeps it through a pipe; `--json` output is never colored.
 
 ## Working on one wiki together
 

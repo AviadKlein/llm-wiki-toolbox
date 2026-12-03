@@ -15,6 +15,7 @@ from typing import Any, Callable, Optional
 
 from pydantic import TypeAdapter
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.frontmatter.ops import FrontmatterError, Issue, check_vault, format_page, patch_frontmatter, set_frontmatter
 from llm_wiki_toolbox.frontmatter.spec import kind_card, render_kinds, render_spec, render_tree
 from llm_wiki_toolbox.vault import Vault, VaultError
@@ -85,14 +86,14 @@ def _run(args: argparse.Namespace, handler: Callable[[argparse.Namespace, Vault]
             vault = Vault.discover(_resolve(raw_paths[0], None).parent if raw_paths else Path.cwd())
         return handler(args, vault)
     except VaultError as error:
-        print(f"error: {error}", file=sys.stderr)
+        print(style.prefixed(f"error: {error}", sys.stderr), file=sys.stderr)
         return 2
     except FrontmatterError as error:
-        print("refused — nothing written:", file=sys.stderr)
+        print(style.paint("refused — nothing written:", "red", "bold", stream=sys.stderr), file=sys.stderr)
         print(str(error), file=sys.stderr)
         return 1
     except (json.JSONDecodeError, TypeError) as error:
-        print(f"error: bad payload: {error}", file=sys.stderr)
+        print(style.prefixed(f"error: bad payload: {error}", sys.stderr), file=sys.stderr)
         return 2
 
 
@@ -142,7 +143,7 @@ def _dirs(args: argparse.Namespace, vault: Vault) -> int:
             for item in report.get(label, []):
                 print(f"{label}: {item}")
         if not any(report[label] for label in ("missing", "orphaned", "case_clashes")):
-            print(f"ok: {len(vault.folders)} kind folder(s) match")
+            print(style.prefixed(f"ok: {len(vault.folders)} kind folder(s) match"))
     return 1 if any(report[label] for label in ("missing", "orphaned", "case_clashes")) else 0
 
 
@@ -167,14 +168,14 @@ def _tree(args: argparse.Namespace, vault: Vault) -> int:
 def _set(args: argparse.Namespace, vault: Vault) -> int:
     relative = _relative(vault, args.path)
     model = set_frontmatter(vault, relative, _payload(args), args.today)
-    print(f"ok: {relative} [{model.kind}] id={model.id}")
+    print(style.prefixed(f"ok: {relative} [{model.kind}] id={model.id}"))
     return 0
 
 
 def _patch(args: argparse.Namespace, vault: Vault) -> int:
     relative = _relative(vault, args.path)
     model = patch_frontmatter(vault, relative, _payload(args), args.today)
-    print(f"ok: {relative} [{model.kind}] id={model.id} updated={model.updated}")
+    print(style.prefixed(f"ok: {relative} [{model.kind}] id={model.id} updated={model.updated}"))
     return 0
 
 
@@ -193,7 +194,7 @@ def _check(args: argparse.Namespace, vault: Vault) -> int:
         print(json.dumps([issue.model_dump() for issue in issues], indent=2, ensure_ascii=False))
     else:
         for issue in issues:
-            print(issue)
+            print(style.paint(str(issue), "yellow" if issue.severity == "warning" else "red"))
         checked = len(targets) if targets is not None else len(vault.page_paths())
         failing = len({issue.path for issue in errors})
         print(f"\n{checked} page(s) checked: {failing} with errors ({len(errors)} errors), {len(warnings)} warning(s)")

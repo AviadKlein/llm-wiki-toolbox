@@ -12,6 +12,7 @@ import argparse
 from pathlib import Path
 from typing import Optional
 
+from llm_wiki_toolbox import style
 from llm_wiki_toolbox.cliutil import EXIT_ENVIRONMENT, EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, emit, warn
 from llm_wiki_toolbox.skills.installer import AGENT_DIRS, CATALOG, Scope, SkillError, describe, install, status, uninstall
 from llm_wiki_toolbox.vault import VaultError, resolve_root
@@ -81,7 +82,8 @@ def _status(args: argparse.Namespace) -> int:
         print("no skills installed; run `llm-wiki skills install`")
     else:
         for name, row in sorted(report.items()):
-            print(f"{name:16} {row['scope']:5} {row['status']:8} {row.get('installed_version') or ''}")
+            shown = style.paint(f"{row['status']:8}", "green" if row["status"] == "current" else "yellow")
+            print(f"{style.bold(f'{name:16}')} {row['scope']:5} {shown} {row.get('installed_version') or ''}")
     return EXIT_OK if report and all(row["status"] == "current" for row in report.values()) else EXIT_FINDINGS
 
 

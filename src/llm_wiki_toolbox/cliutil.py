@@ -18,8 +18,10 @@ def emit(payload: Any) -> None:
 
 
 def warn(message: str) -> None:
-    """A diagnostic on stderr (stdout stays machine-readable)."""
-    print(message, file=sys.stderr)
+    """A diagnostic on stderr (stdout stays machine-readable); a leading ``ERROR:``/``WARNING:`` is colored on a terminal."""
+    from llm_wiki_toolbox.style import prefixed
+
+    print(prefixed(message, stream=sys.stderr), file=sys.stderr)
 
 
 def missing_extra(extra: str, module: str) -> int:
