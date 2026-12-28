@@ -18,7 +18,6 @@ from llm_wiki_toolbox.gmail.models import (
     LINKED_EMAIL_TYPES,
     RECORD_STATUSES,
     REMOTE_IMAGE_PATTERN,
-    TRANSCRIPT_END_MARKER,
     EmailMessage,
     GmailLabel,
     Ledger,
@@ -28,8 +27,10 @@ from llm_wiki_toolbox.gmail.models import (
     message_id_of,
 )
 from llm_wiki_toolbox.gmail.parse import (
+    NOTES_KEYS,
     count_image_references,
     detect_gemini_problem,
+    doc_language,
     extract_embedded_images,
     image_warning,
     parse_doc_datetime,
@@ -38,6 +39,7 @@ from llm_wiki_toolbox.gmail.parse import (
     sanitize_filename,
     set_frontmatter_fields,
     split_tabs,
+    transcript_complete,
     utc_now,
 )
 
@@ -53,6 +55,7 @@ def command_known_ids(automated: Path, rebuild: bool) -> Tuple[int, Dict[str, ob
         "file_ids": ledger.file_ids,
         "wiki_candidate_thread_ids": ledger.wiki_candidate_thread_ids,
         "pending_labels": ledger.pending_labels,
+        "gemini_errors": sorted(key for key, entry in ledger.entries.items() if entry.status == "gemini_error"),
     }
 
 
@@ -66,6 +69,8 @@ def command_inspect_email(email: EmailMessage) -> Tuple[int, Dict[str, object]]:
         "email_utc": datetime.fromtimestamp(email.epoch, timezone.utc).isoformat(),
         "has_quick_notes": email.quick_notes is not None,
         "gemini_problem": email.problem,
+        "notes_language": email.notes_language,
+        "untitled_meeting": email.untitled_meeting,
     }
 
 
@@ -74,7 +79,14 @@ def record_entry(automated: Path, message_id: str, entry: LedgerEntry) -> None:
     save_ledger(automated, Ledger(entries={**ledger.entries, message_id: entry}))
 
 
-def command_write(automated: Path, email: EmailMessage, doc_json: Path) -> Tuple[int, Dict[str, object]]:
+def command_write(automated: Path, email: EmailMessage, doc_json: Path, recapture: bool = False) -> Tuple[int, Dict[str, object]]:
+    """Write one meeting asset and its ledger entry.
+
+    Args:
+        recapture: replace this message's ``gemini_error`` entry (e.g. one recorded because a Hebrew Doc
+            was not recognised). Any other existing entry, or the Doc known under another message, is
+            still a duplicate.
+    """
     doc: Dict[str, str] = json.loads(doc_json.read_text(encoding="utf-8"))
     for key in ("fileContent", "title"):
         if key not in doc:
@@ -85,8 +97,19 @@ def command_write(automated: Path, email: EmailMessage, doc_json: Path) -> Tuple
     file_id = id_match.group(1)
 
     ledger = load_ledger(automated)
-    if email.message_id in ledger.message_ids or file_id in ledger.file_ids:
-        return 3, {"status": "duplicate", "reason": "message or file id already in ledger", "message_id": email.message_id, "drive_file_id": file_id}
+    previous = ledger.entries.get(email.message_id)
+    replacing = recapture and previous is not None and previous.status == "gemini_error"
+    if recapture and not replacing:
+        state = "not in the ledger" if previous is None else f"status {previous.status!r}"
+        return 3, {"status": "duplicate", "reason": f"--recapture only replaces a gemini_error entry; message is {state}",
+                   "message_id": email.message_id, "drive_file_id": file_id}
+    other_entries = {key: entry for key, entry in ledger.entries.items() if not (replacing and key == email.message_id)}
+    other_file_ids = {entry.drive_file_id for entry in other_entries.values() if entry.drive_file_id}
+    if (not replacing and email.message_id in ledger.message_ids) or file_id in other_file_ids:
+        reason = "message or file id already in ledger"
+        if previous is not None and previous.status == "gemini_error" and not recapture:
+            reason += "; it is a gemini_error entry: rerun with --recapture to replace it"
+        return 3, {"status": "duplicate", "reason": reason, "message_id": email.message_id, "drive_file_id": file_id}
 
     filename = sanitize_filename(doc["title"])
     manual_copy = automated.parent / filename
@@ -98,10 +121,13 @@ def command_write(automated: Path, email: EmailMessage, doc_json: Path) -> Tuple
         record_entry(automated, email.message_id, LedgerEntry(status="manual_duplicate", reason=reason, **base_entry))
         return 3, {"status": "manual_duplicate", "reason": reason, "message_id": email.message_id}
 
-    tabs = split_tabs(doc["fileContent"])
-    has_notes = any(key in tabs for key in ("quick_notes", "full_notes")) or email.quick_notes is not None
+    tab_warnings: List[str] = []
+    tabs = split_tabs(doc["fileContent"], tab_warnings)
+    language = doc_language(doc["fileContent"])
+    other_tabs = [key for key, body in tabs.items() if key not in (*NOTES_KEYS, "transcript", "preamble") and body]
+    has_notes = any(key in tabs for key in NOTES_KEYS) or bool(other_tabs) or email.quick_notes is not None
     doc_problem = detect_gemini_problem(doc["fileContent"][:5000])
-    warnings = [w for w in (email.problem, doc_problem) if w]
+    warnings = [w for w in (email.problem, doc_problem) if w] + tab_warnings
     if "transcript" not in tabs:
         warnings.append("Doc has no Transcript tab")
     image_count = count_image_references(doc["fileContent"])
@@ -128,7 +154,9 @@ def command_write(automated: Path, email: EmailMessage, doc_json: Path) -> Tuple
         "drive_file_id": file_id,
         "tabs": [k for k in tabs if k != "preamble"],
         "transcript_characters": len(transcript),
-        "transcript_complete": TRANSCRIPT_END_MARKER in transcript,
+        "transcript_complete": transcript_complete(transcript, language),
+        "notes_language": language,
+        "recaptured": replacing,
         "has_images": image_count > 0,
         "gemini_warnings": warnings,
     }

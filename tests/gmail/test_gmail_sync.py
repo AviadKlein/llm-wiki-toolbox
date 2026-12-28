@@ -9,11 +9,14 @@ import base64
 import contextlib
 import io
 import json
+import os
 import sys
 import unittest
+from unittest import mock
 
 from llm_wiki_toolbox.cli import main
 from llm_wiki_toolbox.gmail import commands, ledger, models, parse
+from llm_wiki_toolbox.userdirs import CONFIG_ENV
 
 MOJIBAKE_MEMO = "ð\x9f\x93\x9d"
 MOJIBAKE_BOOK = "ð\x9f\x93\x96"
@@ -71,8 +74,12 @@ class VaultTestCase(unittest.TestCase):
         (self.vault / "SCHEMA.md").write_text("# schema\n", encoding="utf-8")
         (self.vault / "raw" / "assets").mkdir(parents=True)
         self.automated = self.vault / "raw" / "assets" / "automated"
+        # Keep the developer's own config (e.g. a default mailbox → _ledger.<id>.json) out of the tests.
+        self.__env = mock.patch.dict(os.environ, {CONFIG_ENV: str(self.vault / ".config")})
+        self.__env.start()
 
     def tearDown(self) -> None:
+        self.__env.stop()
         self.__tmp.cleanup()
 
     def dump(self, name: str, payload: object) -> Path:
@@ -337,6 +344,7 @@ class TestLedgerCommands(VaultTestCase):
                     "file_ids": [],
                     "wiki_candidate_thread_ids": [],
                     "pending_labels": {"wiki-ingested": [], "wiki-ignored": []},
+                    "gemini_errors": [],
                 },
             ),
         )
