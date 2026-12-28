@@ -19,6 +19,7 @@ TRANSCRIPT_END_MARKER = "Transcription ended after"
 # Each alternative consumes the whole reference, so a markdown/HTML image hosted
 # on googleusercontent is counted once, not twice.
 EMBEDDED_IMAGE_PATTERN = re.compile(r'<img\b[^>]*?src="data:image/([\w+.-]+);base64,([^"]+)"[^>]*>', re.IGNORECASE)
+HTML_START_PATTERN = re.compile(r"\s*<(?:!doctype\s+html|html|head|meta|body)\b", re.IGNORECASE)
 REMOTE_IMAGE_PATTERN = re.compile(r'<img\b[^>]*?src="https?://', re.IGNORECASE)
 ANCHOR_LENGTHS: Tuple[int, ...] = (60, 40, 25)
 IMAGE_MARKER_PATTERN = re.compile(

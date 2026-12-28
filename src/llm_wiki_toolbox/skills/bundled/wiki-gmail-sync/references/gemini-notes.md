@@ -49,7 +49,10 @@ frontmatter (`grep -r "drive_file_id" raw/assets/automated` finds them).
 5. **Screenshots.** Gemini embeds on-screen screenshots (shared slides, tables, charts) in the Doc as data-URI
    images; `read_file_content` silently drops them, so `has_images` from step 4 is NOT reliable. For every asset
    written in step 4 call `download_file_content(fileId, exportMimeType="text/html")`:
-   - it overflows (saved JSON path) → `attach-images --message-id <id> --html-json <path>`; it saves
+   - it overflows to a saved file → `attach-images --message-id <id> --html <path>`. The file is either a raw `.html`
+     page or a JSON wrapper (`{id, mimeType, content}`); pass it **as is** — the command detects the shape, so never
+     convert or wrap it. Raw HTML has no Doc id to verify (`id_check: "skipped …"` in the result), so make sure the
+     path is the one saved for this message's Doc. The command saves
      `raw/images/<asset stem>-fig-NNN.<ext>` and links each image right after the paragraph it follows in the Doc
      (unmatched ones go to a trailing "Screenshots" section);
    - it comes back inline → the export is too small to hold a screenshot; run
