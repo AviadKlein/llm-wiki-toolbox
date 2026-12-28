@@ -51,6 +51,8 @@ def register(groups: argparse._SubParsersAction) -> None:
     write.add_argument("--email-json", type=Path, required=True)
     write.add_argument("--message-id", required=True)
     write.add_argument("--doc-json", type=Path, required=True)
+    write.add_argument("--recapture", action="store_true",
+                       help="replace this message's gemini_error ledger entry (re-capture after a fix); never other entries")
 
     register = commands.add_parser("register", help="record a wiki-candidate email / shared file (linked source, no asset)")
     register.add_argument("--type", required=True, choices=list(LINKED_EMAIL_TYPES))
@@ -159,7 +161,7 @@ def run(args: argparse.Namespace) -> int:
         case "inspect-email":
             code, result = command_inspect_email(load_email(args.email_json, args.message_id))
         case "write":
-            code, result = command_write(automated, load_email(args.email_json, args.message_id), args.doc_json)
+            code, result = command_write(automated, load_email(args.email_json, args.message_id), args.doc_json, args.recapture)
         case "register":
             code, result = command_register(automated, args)
         case "record":

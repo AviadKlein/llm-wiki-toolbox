@@ -26,12 +26,18 @@ Subcommands (``llm-wiki gmail <command> … [--vault V]``)
 --------------------------------------------------------
     known-ids     [--rebuild]                       ids to exclude + Gmail high-water mark
     inspect-email --email-json P --message-id M     title / timestamps / Gemini problem check
-    write         --email-json P --message-id M --doc-json P
+    write         --email-json P --message-id M --doc-json P [--recapture]
     register      --type T --message-id M --thread-id T --subject S --email-epoch-ms E [--drive-file-id F --mime-type MT]
     record        --message-id M --status S --reason R [--type T] [--file-id F] [--thread-id T] [--email-epoch-ms E]
     set-status    --message-id KEY --status skipped|ingested|fetched
     mark-labeled  --label L --message-id M [M ...]  after Gmail mark-read + 'wiki-ingested' / 'wiki-ignored' label
     attach-images --message-id M --html-json P      save the Doc's screenshots to raw/images/ + link inline
+
+Gemini Docs come in English or, when "notes were taken in Hebrew", with Hebrew tab headings
+(``סיכום`` = full notes, ``תמליל`` = transcript). Both produce the same tabs; the asset records
+``notes_language: en|he``. ``write --recapture`` replaces a ``gemini_error`` entry of the same message
+(e.g. a Hebrew Doc recorded as "Doc has no Transcript tab" before Hebrew support); ``known-ids`` lists
+those entries under ``gemini_errors``.
 
 ``attach-images`` takes ``Drive.download_file_content(fileId, exportMimeType="text/html")`` —
 ``{"content": <base64 html>, "mimeType": "text/html", "id", "title"}``. Gemini embeds on-screen

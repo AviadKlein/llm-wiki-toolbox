@@ -15,12 +15,16 @@ from llm_wiki_toolbox.gmail.models import (
     FORBIDDEN_FILENAME_CHARACTERS,
     GEMINI_PROBLEM_PATTERNS,
     GEMINI_SUBJECT_PATTERN,
+    HEBREW_LETTER_PATTERN,
     IMAGE_MARKER_PATTERN,
     TAB_HEADINGS,
     TAB_KEYS,
-    TRANSCRIPT_END_MARKER,
+    TRANSCRIPT_END_PATTERNS,
+    TRANSCRIPT_TIMESTAMP_PATTERN,
     EmailMessage,
 )
+
+NOTES_KEYS = ("quick_notes", "full_notes")
 
 
 def utc_now() -> str:
@@ -72,35 +76,80 @@ def sanitize_filename(title: str) -> str:
 
 
 def normalize_tab_name(heading: str) -> str:
-    """Strip markdown emphasis, emoji and mojibake from a tab heading; lowercase it."""
-    return " ".join(re.sub(r"[^A-Za-z ]", " ", heading).split()).lower()
+    """Strip markdown emphasis, emoji and mojibake from a tab heading; lowercase it. Hebrew letters are kept."""
+    return " ".join(re.sub(r"[^A-Za-z\u05d0-\u05ea ]", " ", heading).split()).lower()
 
 
-def split_tabs(content: str) -> Dict[str, str]:
+def doc_language(content: str) -> str:
+    """``he`` when any tab heading (top-level ``# ``) is in Hebrew, else ``en``."""
+    headings = (line for line in content.splitlines() if line.startswith("# "))
+    return "he" if any(HEBREW_LETTER_PATTERN.search(heading) for heading in headings) else "en"
+
+
+def looks_like_transcript(body: str) -> bool:
+    """A tab body with timestamp headings (``### **00:00:01**``) is a transcript, whatever its tab heading."""
+    return len(TRANSCRIPT_TIMESTAMP_PATTERN.findall(body)) >= 1
+
+
+def split_tabs(content: str, warnings: Optional[List[str]] = None) -> Dict[str, str]:
     """Split ``read_file_content`` markdown into its Doc tabs.
 
-    Tabs arrive as top-level ``# `` headings (``# **✍️ Quick notes**``,
-    ``# 📖 Transcript*``…). Known tabs are mapped to ``quick_notes`` /
-    ``full_notes`` / ``transcript``; unknown tabs are kept under their cleaned
-    name so nothing is dropped.
+    Tabs arrive as top-level ``# `` headings (``# **✍️ Quick notes**``, ``# 📖 Transcript*``,
+    ``# **📝 סיכום**``, ``# **📝 תמליל**``…). Known tabs (English and Hebrew, ``TAB_KEYS``) are mapped to
+    ``quick_notes`` / ``full_notes`` / ``transcript``; unknown tabs are kept under their cleaned name
+    (``_2``… on a clash) so nothing is dropped. When no tab is recognised as the transcript, the first
+    unknown tab with timestamp headings becomes it; in a Hebrew Doc with no recognised quick-notes tab, an
+    unknown tab before the full notes becomes ``quick_notes``. Each such guess is reported in ``warnings``.
 
     Returns:
         Dict[str, str]: tab key → tab body (verbatim, stripped of outer blank lines).
     """
     tabs: Dict[str, List[str]] = {}
+    headings: Dict[str, str] = {}
     current: Optional[str] = None
     for line in content.splitlines():
         match line.startswith("# "), current:
             case True, _:
                 name = normalize_tab_name(line[2:])
-                current = TAB_KEYS.get(name, name.replace(" ", "_") or "untitled")
+                key = TAB_KEYS.get(name, name.replace(" ", "_") or "untitled")
+                if key in tabs and key not in TAB_HEADINGS:
+                    key = next(f"{key}_{n}" for n in range(2, len(tabs) + 3) if f"{key}_{n}" not in tabs)
+                current = key
                 tabs.setdefault(current, [])
+                headings.setdefault(current, name or "untitled")
             case False, None:
                 if line.strip():
                     tabs.setdefault("preamble", []).append(line)
             case False, _:
                 tabs[current].append(line)
-    return {key: "\n".join(lines).strip() for key, lines in tabs.items()}
+    bodies = {key: "\n".join(lines).strip() for key, lines in tabs.items()}
+    unknown = [key for key in bodies if key not in TAB_HEADINGS and key != "preamble"]
+    renames: Dict[str, str] = {}
+    if "transcript" not in bodies:
+        guess = next((key for key in unknown if looks_like_transcript(bodies[key])), None)
+        if guess is not None:
+            renames[guess] = "transcript"
+    if "quick_notes" not in bodies and doc_language(content) == "he":
+        order = list(bodies)
+        limit = order.index("full_notes") if "full_notes" in order else len(order)
+        guess = next((key for key in order[:limit] if key in unknown and key not in renames and bodies[key]), None)
+        if guess is not None:
+            renames[guess] = "quick_notes"
+    for old, new in renames.items():
+        if warnings is not None:
+            warnings.append(f"Doc tab '{headings[old]}' not recognised; treated as {TAB_HEADINGS[new]}")
+    return {renames.get(key, key): body for key, body in bodies.items()}
+
+
+def transcript_complete(transcript: str, language: str) -> Optional[bool]:
+    """Whether the transcript reaches Gemini's end line ("Transcription ended after …").
+
+    Returns True when an end line in any known language is found, None for a non-empty non-English
+    transcript without one (its end line is not known, so completeness is unknown), else False.
+    """
+    if any(pattern.search(transcript) for pattern in TRANSCRIPT_END_PATTERNS.values()):
+        return True
+    return None if transcript.strip() and language != "en" else False
 
 
 def parse_doc_datetime(title: str) -> Optional[str]:
@@ -115,7 +164,10 @@ def yaml_scalar(value: object) -> str:
 
 
 def render_asset(email: EmailMessage, doc: Dict[str, str], file_id: str, tabs: Dict[str, str], warnings: List[str]) -> str:
-    """Build the asset markdown: provenance frontmatter + one section per tab."""
+    """Build the asset markdown: provenance frontmatter + one section per tab.
+
+    ``notes_language`` is the Doc's language (``he`` when its tab headings are Hebrew), not the email's.
+    """
     sections = {key: body for key, body in tabs.items() if key != "preamble"}
     if "quick_notes" not in sections and email.quick_notes:
         sections = {"quick_notes": email.quick_notes, **sections}
@@ -123,6 +175,7 @@ def render_asset(email: EmailMessage, doc: Dict[str, str], file_id: str, tabs: D
     ordered = [key for key in TAB_HEADINGS if key in sections] + [k for k in sections if k not in TAB_HEADINGS]
     transcript = sections.get("transcript", "")
     image_count = count_image_references(doc["fileContent"])
+    language = doc_language(doc["fileContent"])
     frontmatter = {
         "source": "gemini-notes",
         "meeting_title": email.meeting_title,
@@ -135,8 +188,9 @@ def render_asset(email: EmailMessage, doc: Dict[str, str], file_id: str, tabs: D
         "drive_url": doc.get("viewUrl", ""),
         "gmail_url": f"https://mail.google.com/mail/u/0/#all/{email.message_id}",
         "fetched": utc_now(),
+        "notes_language": language,
         "tabs": ordered,
-        "transcript_complete": TRANSCRIPT_END_MARKER in transcript,
+        "transcript_complete": transcript_complete(transcript, language),
         "image_references": image_count,
         "has_images": image_count > 0,
         "gemini_warnings": warnings,

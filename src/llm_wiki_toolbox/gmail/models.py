@@ -14,6 +14,15 @@ HIGH_WATER_OVERLAP_SECONDS = 86_400
 FORBIDDEN_FILENAME_CHARACTERS = re.compile(r'[/\\:?*"<>|]')
 DOC_ID_PATTERN = re.compile(r"/d/([A-Za-z0-9_-]+)")
 TRANSCRIPT_END_MARKER = "Transcription ended after"
+# Gemini's end-of-transcript line per notes language. Only the English one has been observed; the Hebrew
+# forms are best guesses. A Hebrew transcript without any of them gets ``transcript_complete: null`` (unknown).
+TRANSCRIPT_END_PATTERNS: Dict[str, re.Pattern[str]] = {
+    "en": re.compile(re.escape(TRANSCRIPT_END_MARKER)),
+    "he": re.compile(r"(?:התמלול|התמליל|התעתוק)\s+(?:הסתיים|נגמר|הופסק|נעצר)"),
+}
+HEBREW_LETTER_PATTERN = re.compile(r"[\u05d0-\u05ea]")
+# A transcript tab, whatever its heading: timestamp headings (``### **00:00:01**``).
+TRANSCRIPT_TIMESTAMP_PATTERN = re.compile(r"^#{2,4} \**\d{1,2}:\d{2}:\d{2}\**\s*$", re.MULTILINE)
 # read_file_content returns text only; images pasted into the Doc can at best
 # surface as markup / remote links, never as files. Detect so nothing is lost silently.
 # Each alternative consumes the whole reference, so a markdown/HTML image hosted
@@ -27,6 +36,12 @@ IMAGE_MARKER_PATTERN = re.compile(
 )
 GENERATED_AT_PATTERN = re.compile(r"auto-generated on (.+?) and may", re.IGNORECASE)
 SUBJECT_TITLE_PATTERN = re.compile(r"Notes:\s*[“\"](.+)[”\"]\s*(.*)$")
+BODY_TITLE_PATTERN = re.compile(r"Notes from [“\"](.+?)[”\"]")
+# A meeting with no calendar title: "Notes from meeting Dec 21, 2026 at 9:59 AM IST For this meeting, …"
+BODY_UNTITLED_PATTERN = re.compile(r"Notes from meeting ([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4},? at \d{1,2}:\d{2}\s?[AP]M(?: [A-Z]{2,5})?)")
+# "For this meeting, notes were taken in Hebrew" — Gemini wrote the notes Doc in that language.
+NOTES_LANGUAGE_PATTERN = re.compile(r"notes were taken in ([A-Za-z]+)", re.IGNORECASE)
+LANGUAGE_CODES: Dict[str, str] = {"english": "en", "hebrew": "he"}
 EMAIL_QUICK_NOTES_PATTERN = re.compile(r"\nQuick Notes\n(.*?)\n(?:Meeting records|Is the content of this email helpful)", re.DOTALL)
 GEMINI_PROBLEM_PATTERNS: Tuple[str, ...] = (
     r"could(?:n['’]t| not) (?:be )?(?:generate|create|take)",
@@ -46,6 +61,19 @@ TAB_KEYS: Dict[str, str] = {
     "full notes": "full_notes",
     "notes": "full_notes",
     "transcript": "transcript",
+    # Hebrew Docs ("notes were taken in Hebrew"). Observed: סיכום (summary = the full-notes tab), תמליל (transcript).
+    # The quick-notes heading has not been observed; these are best guesses (an unknown leading tab is also
+    # treated as quick notes, see parse.split_tabs).
+    "סיכום": "full_notes",
+    "סיכום מלא": "full_notes",
+    "הערות": "full_notes",
+    "הערות מלאות": "full_notes",
+    "סיכומים": "full_notes",
+    "הערות מהירות": "quick_notes",
+    "סיכום מהיר": "quick_notes",
+    "רשימות מהירות": "quick_notes",
+    "תמליל": "transcript",
+    "תמלול": "transcript",
 }
 TAB_HEADINGS: Dict[str, str] = {
     "quick_notes": "Quick notes",
@@ -163,13 +191,32 @@ class EmailMessage(BaseModel):
 
     @property
     def meeting_title(self) -> str:
-        match = SUBJECT_TITLE_PATTERN.search(self.subject)
-        return match.group(1).strip() if match else self.subject.strip()
+        """Quoted title from the subject, else from the body ("Notes from “…”"), else the untitled-meeting line, else the subject."""
+        flat = " ".join(self.body.split())
+        match = SUBJECT_TITLE_PATTERN.search(self.subject) or BODY_TITLE_PATTERN.search(flat)
+        if match:
+            return match.group(1).strip()
+        untitled = BODY_UNTITLED_PATTERN.search(flat)
+        return f"Meeting {untitled.group(1).strip()}" if untitled else self.subject.strip()
 
     @property
     def generated_at(self) -> Optional[str]:
         match = GENERATED_AT_PATTERN.search(" ".join(self.body.split()))
         return match.group(1).strip() if match else None
+
+    @property
+    def untitled_meeting(self) -> bool:
+        """The meeting had no calendar title ("Notes from meeting <date>"); search Drive by time, not title."""
+        flat = " ".join(self.body.split())
+        return SUBJECT_TITLE_PATTERN.search(self.subject) is None and BODY_TITLE_PATTERN.search(flat) is None and (
+            BODY_UNTITLED_PATTERN.search(flat) is not None
+        )
+
+    @property
+    def notes_language(self) -> Optional[str]:
+        """Language the email says Gemini took the notes in (``he`` for "notes were taken in Hebrew"), else None."""
+        match = NOTES_LANGUAGE_PATTERN.search(" ".join(self.body.split()))
+        return LANGUAGE_CODES.get(match.group(1).lower(), match.group(1).lower()) if match else None
 
     @property
     def quick_notes(self) -> Optional[str]:

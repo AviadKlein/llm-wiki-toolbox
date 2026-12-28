@@ -64,7 +64,8 @@ statuses (type-specific ones are in the references):
 | `no_access` | Drive refused the shared file | `wiki-ingested` |
 
 `known-ids` returns `high_water_epoch` (from `gemini_notes` entries only — a label can land on any old email),
-`message_ids`, `file_ids`, `wiki_candidate_thread_ids`, and `pending_labels`. `known-ids --rebuild` restores Gemini
+`message_ids`, `file_ids`, `wiki_candidate_thread_ids`, `pending_labels`, and `gemini_errors` (keys of
+`gemini_error` entries — re-capturable with `write --recapture`, see `references/gemini-notes.md`). `known-ids --rebuild` restores Gemini
 entries from asset frontmatter; tagged-email entries are recoverable from their Gmail labels and from the source
 pages' `## Provenance`.
 
@@ -158,7 +159,11 @@ references specify. Then:
 ### Step 3 — Extract (one subagent per selected item, may run in parallel)
 
 Read-only subagents following the reference's **Extract** section; each returns a structured digest. No content
-is written anywhere by the subagent.
+is written anywhere by the subagent. A Gemini meeting whose asset links a `Notes by Gemini (Hebrew)` Doc is always
+extracted and ingested from the Hebrew Doc as well (`references/gemini-notes.md`, "Hebrew companion doc"). A
+meeting whose notes were taken only in Hebrew has its asset written from the Hebrew Doc (`notes_language: he`):
+trust its Hebrew transcript, write the pages in English, and never record private conversation captured after the
+meeting ended (`references/gemini-notes.md`, "Hebrew-only meeting").
 
 ### Step 4 — Ingest (main session, one item at a time)
 
