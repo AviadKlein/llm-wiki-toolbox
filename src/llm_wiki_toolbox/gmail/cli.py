@@ -84,7 +84,8 @@ def register(groups: argparse._SubParsersAction) -> None:
     attach = commands.add_parser("attach-images", help="save the Doc's screenshots to raw/images/ and link them")
     attach.add_argument("--message-id", required=True)
     source = attach.add_mutually_exclusive_group(required=True)
-    source.add_argument("--html-json", type=Path, help="Drive download_file_content(text/html) result")
+    source.add_argument("--html", "--html-json", dest="html_export", type=Path,
+                        help="saved Drive download_file_content(text/html) result: raw .html file or JSON (auto-detected)")
     source.add_argument(
         "--no-images",
         action="store_true",
@@ -173,7 +174,7 @@ def run(args: argparse.Namespace) -> int:
         case "attach-images" if args.no_images:
             code, result = command_record_no_images(automated, args.message_id)
         case "attach-images":
-            code, result = command_attach_images(automated, args.message_id, args.html_json)
+            code, result = command_attach_images(automated, args.message_id, args.html_export)
         case _:
             raise ValueError(f"unknown command, got {args.command=}")
     print(json.dumps(result, ensure_ascii=False, indent=2))

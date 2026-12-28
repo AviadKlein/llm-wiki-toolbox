@@ -330,6 +330,54 @@ class TestAttachImages(VaultTestCase):
             self.attach(export)
         self.assertEqual(str(cm.exception), "expected Drive download_file_content text/html json, got mimeType='text/plain'")
 
+    def attach_file(self, content: bytes, flag: str = "--html", name: str = "export.html") -> tuple[int, Dict[str, object]]:
+        path = self.vault / name
+        path.write_bytes(content)
+        return self.cli("attach-images", "--message-id", "MSG1", flag, str(path))
+
+    def assert_raw_html_attached(self, content: bytes, flag: str) -> None:
+        code, result = self.attach_file(content, flag)
+        self.assertEqual((code, result["images_captured"], result["unplaced"]), (0, 1, 0))
+        self.assertEqual(result["id_check"], "skipped (raw html has no Doc id)")
+        self.assertEqual((self.vault / result["images"][0]).read_bytes(), PNG_BYTES)
+
+    def raw_page(self) -> bytes:
+        anchor = "Fee analysis: Jane Doe demonstrated how net shares shifted toward web stores (00:12:01)."
+        return base64.b64decode(html_export([anchor, "IMG"])["content"])
+
+    def test_raw_html_export_is_attached(self) -> None:
+        self.assert_raw_html_attached(self.raw_page(), "--html")
+
+    def test_raw_html_export_is_accepted_by_html_json_alias(self) -> None:
+        self.assert_raw_html_attached(self.raw_page(), "--html-json")
+
+    def test_raw_html_with_bom_and_doctype_is_attached(self) -> None:
+        self.assert_raw_html_attached(b"\xef\xbb\xbf\n<!DOCTYPE html>" + self.raw_page(), "--html")
+
+    def test_json_wrapper_reports_id_check(self) -> None:
+        _, result = self.attach(html_export(["Full summary.", "IMG"]))
+        self.assertEqual(result["id_check"], "matched")
+
+    def test_json_wrapper_without_id_reports_skipped_check(self) -> None:
+        export = html_export(["Full summary.", "IMG"])
+        del export["id"]
+        _, result = self.attach(export)
+        self.assertEqual(result["id_check"], "skipped (json has no Doc id)")
+
+    def test_unreadable_export_raises_clear_error_and_records_nothing(self) -> None:
+        for content in (b"just some text", b"", b"<persisted-output>Output too large", b"\x89PNG\r\n\xff", b"[1, 2]"):
+            with self.subTest(content=content):
+                with self.assertRaises(ValueError) as cm:
+                    self.attach_file(content, name="export.txt")
+                self.assertIs(type(cm.exception), ValueError)
+                self.assertEqual(
+                    str(cm.exception),
+                    "expected a Drive text/html export (raw .html file or download_file_content json object), "
+                    f"got path={str(self.vault / 'export.txt')!r} starting with {content[:40]!r}",
+                )
+        code, _ = self.attach_file(self.raw_page())
+        self.assertEqual(code, 0)  # the failures above did not mark the entry as attached
+
 
 class TestLedgerCommands(VaultTestCase):
     def test_known_ids_empty_vault(self) -> None:

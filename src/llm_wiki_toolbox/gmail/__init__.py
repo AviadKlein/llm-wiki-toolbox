@@ -31,7 +31,7 @@ Subcommands (``llm-wiki gmail <command> … [--vault V]``)
     record        --message-id M --status S --reason R [--type T] [--file-id F] [--thread-id T] [--email-epoch-ms E]
     set-status    --message-id KEY --status skipped|ingested|fetched
     mark-labeled  --label L --message-id M [M ...]  after Gmail mark-read + 'wiki-ingested' / 'wiki-ignored' label
-    attach-images --message-id M --html-json P      save the Doc's screenshots to raw/images/ + link inline
+    attach-images --message-id M --html P           save the Doc's screenshots to raw/images/ + link inline
 
 Gemini Docs come in English or, when "notes were taken in Hebrew", with Hebrew tab headings
 (``סיכום`` = full notes, ``תמליל`` = transcript). Both produce the same tabs; the asset records
@@ -40,7 +40,10 @@ Gemini Docs come in English or, when "notes were taken in Hebrew", with Hebrew t
 those entries under ``gemini_errors``.
 
 ``attach-images`` takes ``Drive.download_file_content(fileId, exportMimeType="text/html")`` —
-``{"content": <base64 html>, "mimeType": "text/html", "id", "title"}``. Gemini embeds on-screen
+saved either as the raw ``.html`` page or as
+``{"content": <base64 html>, "mimeType": "text/html", "id", "title"}``; the shape is detected, and
+``--html-json`` is an alias of ``--html``. Raw HTML carries no Doc id, so the "is this the right Doc"
+check is skipped (``id_check`` in the result). Gemini embeds on-screen
 screenshots as data-URI images; ``read_file_content`` (text) drops them. Images are written to
 ``<vault>/raw/images/<asset stem>-fig-NNN.<ext>`` (the docling naming) — the only path outside
 ``raw/assets/automated/`` this add-on writes to.

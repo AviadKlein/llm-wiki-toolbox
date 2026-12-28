@@ -6,13 +6,14 @@ import json
 from argparse import Namespace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from llm_wiki_toolbox.fsops import posix_relative, write_bytes_atomic, write_text_atomic
 from llm_wiki_toolbox.gmail.ledger import load_ledger, rebuild_ledger_from_assets, save_ledger
 from llm_wiki_toolbox.gmail.models import (
     AUTOMATED_DIRNAME,
     DOC_ID_PATTERN,
+    HTML_START_PATTERN,
     IGNORED_LABEL,
     INGESTED_LABEL,
     LINKED_EMAIL_TYPES,
@@ -219,8 +220,40 @@ def command_set_status(automated: Path, key: str, status: LedgerStatus) -> Tuple
     return 0, {"status": status, "key": key, "message_id": message_id_of(key), "file": updated.file}
 
 
+def _read_html_export(path: Path, expected_id: Optional[str]) -> Tuple[str, str]:
+    """Return ``(page, id_check)`` from a saved Drive text/html export.
 
-def command_attach_images(automated: Path, message_id: str, html_json: Path) -> Tuple[int, Dict[str, object]]:
+    The connector's result is saved either as the raw ``.html`` page or as the JSON object
+    ``{"id", "mimeType", "content": <base64 html>}``; the shape is detected from the content. Only the
+    JSON names its Doc, so only there can the id be compared with ``expected_id``.
+    """
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+        if HTML_START_PATTERN.match(text):
+            return text, "skipped (raw html has no Doc id)"
+        payload = json.loads(text)
+    except ValueError:  # UnicodeDecodeError or JSONDecodeError: neither shape
+        payload = None
+    if not isinstance(payload, dict):
+        raise ValueError(
+            "expected a Drive text/html export (raw .html file or download_file_content json object), "
+            f"got path={str(path)!r} starting with {raw[:40]!r}"
+        )
+    if payload.get("mimeType") != "text/html" or "content" not in payload:
+        raise ValueError(f"expected Drive download_file_content text/html json, got mimeType={payload.get('mimeType')!r}")
+    doc_id = payload.get("id")
+    if expected_id and doc_id not in (None, expected_id):
+        raise ValueError(f"html export is for another Doc, got id={doc_id!r}, expected {expected_id!r}")
+    id_check = (
+        "skipped (json has no Doc id)" if doc_id is None
+        else "matched" if expected_id
+        else "skipped (ledger entry has no Doc id)"
+    )
+    return base64.b64decode(payload["content"]).decode("utf-8"), id_check
+
+
+def command_attach_images(automated: Path, message_id: str, html_export: Path) -> Tuple[int, Dict[str, object]]:
     """Save the Doc's embedded screenshots to raw/images/ and link them inline in the asset."""
     ledger = load_ledger(automated)
     if message_id not in ledger.entries:
@@ -230,13 +263,7 @@ def command_attach_images(automated: Path, message_id: str, html_json: Path) -> 
         raise ValueError(f"ledger entry has no asset file, got {message_id=} status={entry.status!r}")
     if entry.images is not None:
         return 3, {"status": "duplicate", "reason": "images already attached", "images": entry.images}
-    payload = json.loads(html_json.read_text(encoding="utf-8"))
-    if payload.get("mimeType") != "text/html" or "content" not in payload:
-        raise ValueError(f"expected Drive download_file_content text/html json, got mimeType={payload.get('mimeType')!r}")
-    if entry.drive_file_id and payload.get("id") not in (None, entry.drive_file_id):
-        raise ValueError(f"html export is for another Doc, got id={payload.get('id')!r}, expected {entry.drive_file_id!r}")
-
-    page = base64.b64decode(payload["content"]).decode("utf-8")
+    page, id_check = _read_html_export(html_export, entry.drive_file_id)
     images = extract_embedded_images(page)
     remote_only = len(REMOTE_IMAGE_PATTERN.findall(page))
     asset = automated.parent / entry.file
@@ -266,6 +293,7 @@ def command_attach_images(automated: Path, message_id: str, html_json: Path) -> 
     save_ledger(automated, Ledger(entries={**ledger.entries, message_id: entry.model_copy(update=entry_update)}))
     return 0, {
         "status": "images_attached",
+        "id_check": id_check,
         "file": f"raw/assets/{entry.file}",
         "images_captured": len(saved),
         "unplaced": unplaced,
